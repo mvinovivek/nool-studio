@@ -45,7 +45,7 @@ The key is kept in Windows' password store, never in the book's folder or a back
 **Change** and **Remove** are beside it. The cost is taken from your Sarvam account.
 
 ## Which program reads on your computer
-Beside Sarvam, the pages are also read on your own computer, free, to find doubtful words. Choose on the read bar
+Beside Sarvam, the pages are also read on your own computer, free, to find doubtful words. Choose in Settings
 before pressing **Read them**; the choice is remembered. It affects only pages not read yet.
 
 | Choice | When |
@@ -64,7 +64,7 @@ Every box for correcting text types Tamil from English letters, by sound: `amma`
 - **Esc** keeps the English letters;
 - **Backspace** straight after gives the spelling as typed.
 
-A choice you pick is offered first the next time you type the same letters. The **அ / A** button (Ctrl+Space) switches between
+A choice you pick is offered first the next time you type the same letters. The **keyboard** button (Ctrl+Space) switches between
 Tamil and English. Where two spellings are both common (`muruga`: முருக or முருகா), type `aa` for the long
 vowel or pick from the list. A Tamil keyboard set up in Windows works as usual.
 
@@ -76,7 +76,7 @@ vowel or pick from the list. A Tamil keyboard set up in Windows works as usual.
 | ந in the middle of a word | `n-` |
 | keep two letters apart | `_` (`n_g` is not ங்க) |
 
-To correct any word, marked or not, click it. The pencil at the end of a line edits the whole line.
+To correct any word, marked or not, click it. **Delete word** removes it. The pencil at the end of a line edits the whole line.
 
 ## Arrange paragraphs and verses
 On the text side choose **வடிவமைப்பு · Layout**. Each box is one paragraph (or stanza) in the finished book.
@@ -84,14 +84,28 @@ Click a line, or Shift+click for several, then:
 
 | Button | What it does |
 |---|---|
+| Stanza | The chosen lines are one stanza and keep their line endings |
+| Split every N | Cuts the chosen lines into stanzas of N lines |
+| Paragraph | The chosen lines run together as one paragraph |
 | Kind | Text, verse, commentary, heading, footnote, page header and so on |
-| New paragraph | A new paragraph or stanza starts at this line |
 | Join above | These lines continue the paragraph above |
 | Indent | Moves verse lines in or out |
 | Arrows | Moves a line up or down |
 | Bin | Deletes lines |
 
 **Ctrl+Z** undoes any of these.
+
+### Poems that keep their lines
+Lines of a **Paragraph** run together in the finished book. Lines of a **Stanza** keep their line endings,
+with a gap before the next stanza.
+
+- **One stanza, any length:** click its first line, Shift+click its last, press **Stanza**.
+- **Many at once:** select a run of lines, choose a number beside **Split every** (4 for Naaladiyar, 3 for
+  three-line verses) and press it. Choose a different number for the next chapter.
+
+## Settings
+The gear button (and **Settings** on the first screen) sets the language of menus (Tamil or English), Tamil
+typing, the reader on this computer and the Sarvam key.
 
 ## Check a part
 The scanned page is on the left and its text on the right. The green box on the page shows the line you are on.

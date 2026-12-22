@@ -9,6 +9,7 @@
   import CheckCircle from 'phosphor-svelte/lib/CheckCircle'
   import CircleNotch from 'phosphor-svelte/lib/CircleNotch'
   import Confetti from 'phosphor-svelte/lib/Confetti'
+  import GearSix from 'phosphor-svelte/lib/GearSix'
   import MagnifyingGlassMinus from 'phosphor-svelte/lib/MagnifyingGlassMinus'
   import MagnifyingGlassPlus from 'phosphor-svelte/lib/MagnifyingGlassPlus'
   import Scan from 'phosphor-svelte/lib/Scan'
@@ -18,8 +19,9 @@
   import ReadBar from './ReadBar.svelte'
   import ReviewText from './ReviewText.svelte'
   import { reading } from './reading.svelte.js'
+  import { t } from './settings.svelte.js'
 
-  let { project, part, onchange, onback } = $props()
+  let { project, part, onchange, onback, onsettings } = $props()
   invoke('tamil_words', { word: '' }).catch(() => {}) // the word list is ready before the first correction
 
   let range = $derived(parts(project)[part])
@@ -118,34 +120,35 @@
 
 <div class="viewer">
   <header>
-    <button class="quiet" onclick={onback}><ArrowLeft /><span>பகுதிகள் <small>Parts</small></span></button>
-    <span class="title">பகுதி {range.number} · பக்கம் {page} <small>Pages {range.first}-{range.last} · {range.done} of {range.total} checked</small></span>
+    <button class="quiet" onclick={onback}><ArrowLeft />{t('பகுதிகள்', 'Parts')}</button>
+    <span class="title">{t('பகுதி', 'Part')} {range.number} · {t('பக்கம்', 'Page')} {page}<small>{range.done} / {range.total} {t('சரிபார்த்தவை', 'checked')}</small></span>
     <div class="cluster">
-      <button class="quiet icon" onclick={() => go(page - 1)} disabled={editing || page <= range.first} aria-label="Previous page" title="Previous page (Left arrow)"><CaretLeft weight="bold" /></button>
+      <button class="quiet icon" onclick={() => go(page - 1)} disabled={editing || page <= range.first} aria-label={t('முந்தைய பக்கம்', 'Previous page')} title={t('முந்தைய பக்கம் (←)', 'Previous page (Left arrow)')}><CaretLeft weight="bold" /></button>
       <span class="number">{page}</span>
-      <button class="quiet icon" onclick={() => go(page + 1)} disabled={editing || page >= range.last} aria-label="Next page" title="Next page (Right arrow)"><CaretRight weight="bold" /></button>
+      <button class="quiet icon" onclick={() => go(page + 1)} disabled={editing || page >= range.last} aria-label={t('அடுத்த பக்கம்', 'Next page')} title={t('அடுத்த பக்கம் (→)', 'Next page (Right arrow)')}><CaretRight weight="bold" /></button>
     </div>
     {#if hasScan}
       <div class="cluster">
-        <button class="quiet icon" onclick={() => (zoom = Math.max(50, zoom - 25))} aria-label="Zoom out"><MagnifyingGlassMinus /></button>
-        <button class="quiet icon" onclick={() => (zoom = Math.min(250, zoom + 25))} aria-label="Zoom in"><MagnifyingGlassPlus /></button>
+        <button class="quiet icon" onclick={() => (zoom = Math.max(50, zoom - 25))} aria-label={t('சிறிதாக்கு', 'Zoom out')}><MagnifyingGlassMinus /></button>
+        <button class="quiet icon" onclick={() => (zoom = Math.min(250, zoom + 25))} aria-label={t('பெரிதாக்கு', 'Zoom in')}><MagnifyingGlassPlus /></button>
       </div>
     {/if}
+    <button class="icon" onclick={onsettings} disabled={editing} title={t('அமைப்புகள்', 'Settings')} aria-label={t('அமைப்புகள்', 'Settings')}><GearSix /></button>
     <button class={isChecked ? 'chosen' : 'primary'} aria-pressed={isChecked} onclick={mark} disabled={saving || (hasScan ? !src : !view)}>
       {#if isChecked}<CheckCircle weight="fill" />{:else}<Check weight="bold" />{/if}
-      <span>{isChecked ? 'சரிபார்த்தது' : 'சரிபார்த்தேன்'} <small>{isChecked ? 'Checked (click to undo)' : 'Mark this page checked'}</small></span>
+      <span title={isChecked ? t('மீண்டும் அழுத்தினால் நீங்கும்', 'Click to undo') : ''}>{isChecked ? t('சரிபார்த்தது', 'Checked') : t('சரிபார்த்தேன்', 'Mark checked')}</span>
     </button>
   </header>
   <ReadBar first={range.first} last={range.last} />
   {#if confirming}
     <p class="notice bar" role="alert" transition:slide={reveal}>
-      <Warning /><span class="grow">{review.doubtCount()} ஐயச் சொற்கள் பார்க்கப்படவில்லை · doubtful words not looked at.</span>
-      <button onclick={mark}>ஆனாலும் குறி · Mark checked anyway</button>
-      <button class="primary" onclick={() => { confirming = false; review.nextDoubt() }}>பார்க்கிறேன் · Show me</button>
+      <Warning /><span class="grow">{review.doubtCount()} {t('ஐயச் சொற்கள் பார்க்கப்படவில்லை', 'doubtful words not looked at')}</span>
+      <button onclick={mark}>{t('ஆனாலும் குறி', 'Mark checked anyway')}</button>
+      <button class="primary" onclick={() => { confirming = false; review.nextDoubt() }}>{t('பார்க்கிறேன்', 'Show me')}</button>
     </p>
   {/if}
   {#if range.done === range.total}
-    <p class="notice good bar" role="status" transition:slide={reveal}><Confetti />பகுதி {range.number} முடிந்தது. Part {range.number} is finished and saved.</p>
+    <p class="notice good bar" role="status" transition:slide={reveal}><Confetti />{t('பகுதி', 'Part')} {range.number} {t('முடிந்து சேமிக்கப்பட்டது', 'is finished and saved')}</p>
   {/if}
   <div class="panes" class:single={!hasScan}>
     {#if hasScan}
@@ -160,7 +163,7 @@
           {/if}
         </div>
       {:else}
-        <div class="waiting" role="status"><CircleNotch class="spin" /><span>பக்கம் தயாராகிறது… <small>Preparing the page</small></span></div>
+        <div class="waiting" role="status"><CircleNotch class="spin" /><span>{t('பக்கம் தயாராகிறது…', 'Preparing the page…')}</span></div>
       {/if}
     </div>
     {:else if error}
@@ -172,7 +175,7 @@
           <ReviewText bind:this={review} bind:busy={editing} {page} {view} onview={(v) => (view = v)} onselect={select} />
         </div>
       {:else}
-        <div class="waiting"><Scan /><span>இந்தப் பக்கம் இன்னும் படிக்கப்படவில்லை <small>This page has not been read yet.</small></span></div>
+        <div class="waiting"><Scan /><span>{t('இந்தப் பக்கம் இன்னும் படிக்கப்படவில்லை', 'This page has not been read yet.')}</span></div>
       {/if}
     </div>
   </div>

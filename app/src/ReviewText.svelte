@@ -4,6 +4,7 @@
   import { slide } from 'svelte/transition'
   import ArrowRight from 'phosphor-svelte/lib/ArrowRight'
   import ArrowUUpLeft from 'phosphor-svelte/lib/ArrowUUpLeft'
+  import Trash from 'phosphor-svelte/lib/Trash'
   import CaretDown from 'phosphor-svelte/lib/CaretDown'
   import Check from 'phosphor-svelte/lib/Check'
   import CheckCircle from 'phosphor-svelte/lib/CheckCircle'
@@ -17,6 +18,7 @@
   import LayoutText from './LayoutText.svelte'
   import { pane } from './typing.svelte.js'
   import { roles } from './roles.js'
+  import { t } from './settings.svelte.js'
 
   let { page, view, onview, onselect, busy = $bindable(false) } = $props()
 
@@ -35,6 +37,7 @@
   let doubts = $derived(view.lines.flatMap((l, line) => l.words.flatMap((w, word) => (doubtful(w, l) ? [{ line, word }] : []))))
 
 
+  // why a word is marked, as checks.rs says it, and in Tamil
   const reasons = {
     'only the second reader saw this line': 'இந்த வரியை ஒரு வாசிப்பு மட்டுமே கண்டது',
     'this text could not be placed on the page': 'இந்தச் சொற்களைப் பக்கத்தில் எங்கும் பொருத்த முடியவில்லை',
@@ -48,6 +51,7 @@
     'not a word the app knows': 'செயலிக்குத் தெரியாத சொல்',
     "this page was not found in your text; this is the app's own weaker reading": 'உங்கள் உரையில் இந்தப் பக்கம் கிடைக்கவில்லை; இது செயலியின் வாசிப்பு',
   }
+  const reason = (why) => t(reasons[why] ?? why, why)
 
   $effect(() => {
     page
@@ -126,12 +130,12 @@
 
 <div class="tools">
   <div class="tabs" role="tablist">
-    <button role="tab" aria-selected={pane.mode === 'correct'} onclick={() => (pane.mode = 'correct')}><span>சொற்கள் <small>Correct words</small></span></button>
-    <button role="tab" aria-selected={pane.mode === 'layout'} onclick={() => { open = editing = null; pane.mode = 'layout' }}><span>வடிவமைப்பு <small>Layout</small></span></button>
+    <button role="tab" aria-selected={pane.mode === 'correct'} onclick={() => (pane.mode = 'correct')}>{t('சொற்கள்', 'Words')}</button>
+    <button role="tab" aria-selected={pane.mode === 'layout'} onclick={() => { open = editing = null; pane.mode = 'layout' }}>{t('வடிவமைப்பு', 'Layout')}</button>
   </div>
   <span class="grow"></span>
-  <button class="primary" onclick={nextDoubt} disabled={!doubts.length}><MagnifyingGlass /><span>அடுத்த ஐயம் ({doubts.length}) <small>Next doubt · F8</small></span></button>
-  <button class="icon" onclick={() => send('undo_text')} disabled={!view.can_undo} aria-label="Undo" title="செயல்தவிர் · Undo (Ctrl+Z)"><ArrowUUpLeft /></button>
+  <button class="primary" onclick={nextDoubt} disabled={!doubts.length} title="F8"><MagnifyingGlass />{t('அடுத்த ஐயம்', 'Next doubt')} ({doubts.length})</button>
+  <button class="icon" onclick={() => send('undo_text')} disabled={!view.can_undo} aria-label={t('செயல்தவிர்', 'Undo')} title={t('செயல்தவிர் (Ctrl+Z)', 'Undo (Ctrl+Z)')}><ArrowUUpLeft /></button>
 </div>
 {#if error}<p class="error" role="alert"><Warning />{error}</p>{/if}
 
@@ -141,7 +145,7 @@
 
 <ol>
   {#each view.lines as l, line (line)}
-    <li id="line-{line}" class:furniture={furniture.has(l.role)}>
+    <li id="line-{line}" class:furniture={furniture.has(l.role)} class:start={view.starts[line]}>
       {#if editing && editing.line === line && !editing.add}
         {@render lineForm()}
       {:else}
@@ -151,42 +155,43 @@
               <button class="word l{w.level}" class:current={open?.line === line && open?.word === word} onclick={() => choose(line, word)}>{w.t}</button>{' '}
             {:else}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keyboard users edit the line) -->
-              <span class="plain" title="Click to correct" onclick={() => choose(line, word)}>{w.t}</span>{' '}
+              <span class="plain" title={t('திருத்த அழுத்தவும்', 'Click to correct')} onclick={() => choose(line, word)}>{w.t}</span>{' '}
             {/if}
           {/each}
           </p>
-        <button class="pen quiet icon" onclick={() => editLine(line)} aria-label="Edit this line" title="Edit this line"><PencilSimple /></button>
+        <button class="pen quiet icon" onclick={() => editLine(line)} aria-label={t('இந்த வரியைத் திருத்து', 'Edit this line')} title={t('இந்த வரியைத் திருத்து', 'Edit this line')}><PencilSimple /></button>
       {/if}
 
       {#if open?.line === line && l.words[open.word]}
         {@const w = l.words[open.word]}
         <div class="decide" transition:slide={reveal}>
-          {#if doubtful(w, l)}<ul>{#each w.why as why (why)}<li>{reasons[why] ?? why}{#if reasons[why]}{' '}<span>({why})</span>{/if}</li>{/each}</ul>{/if}
+          {#if doubtful(w, l)}<ul>{#each w.why as why (why)}<li>{reason(why)}</li>{/each}</ul>{/if}
           <div class="row">
             {#each w.suggest as s (s)}<button onclick={() => decide(w.t.replace(tamil(w.t), () => s))}><ArrowRight />{s}</button>{/each}
             {#if doubtful(w, l)}
-              <button class="primary" onclick={() => decide(w.t)}><Check weight="bold" />சரி · It is right</button>
-              {#if tamil(w.t)}<button onclick={everywhere}><CheckCircle />எங்கும் சரி · Right everywhere</button>{/if}
+              <button class="primary" onclick={() => decide(w.t)}><Check weight="bold" />{t('சரி', 'It is right')}</button>
+              {#if tamil(w.t)}<button onclick={everywhere}><CheckCircle />{t('எங்கும் சரி', 'Right everywhere')}</button>{/if}
             {/if}
           </div>
           <form class="row" onsubmit={(e) => { e.preventDefault(); decide(typed) }}>
-            <TamilInput bind:value={typed} label="Correct word" focus />
-            <button>திருத்து · Change</button>
-            <button type="button" class="quiet" onclick={() => (open = null)}><X />மூடு · Close</button>
+            <TamilInput bind:value={typed} label={t('சரியான சொல்', 'Correct word')} focus />
+            <button>{t('திருத்து', 'Change')}</button>
+            <button type="button" onclick={() => decide('')}><Trash />{t('சொல்லை நீக்கு', 'Delete word')}</button>
+            <button type="button" class="quiet" onclick={() => (open = null)}><X />{t('மூடு', 'Close')}</button>
           </form>
         </div>
       {/if}
 
       {#if editing && editing.line === line}
         {#if !editing.add}
-          <label class="kind">வரி வகை · Kind of line
+          <label class="kind">{t('வரி வகை', 'Kind of line')}
             <select value={l.role || 'prose'} onchange={(e) => send('edit_text', { edit: { kind: 'role', line, role: e.target.value } })}>
-              {#each roles as [value, label] (value)}<option {value}>{label}</option>{/each}
+              {#each roles() as [value, label] (value)}<option {value}>{label}</option>{/each}
             </select>
           </label>
         {/if}
         {#if editing.add}{@render lineForm()}{:else}
-          <button class="add" onclick={() => editLine(line, true)}><Plus />விடுபட்ட வரி · Add a missing line below</button>
+          <button class="add" onclick={() => editLine(line, true)}><Plus />{t('கீழே விடுபட்ட வரியைச் சேர்', 'Add a missing line below')}</button>
         {/if}
       {/if}
     </li>
@@ -195,10 +200,10 @@
 
 {#if view.accepted.length}
   <details>
-    <summary><CaretDown />எங்கும் சரி என்றவை · Accepted everywhere ({view.accepted.length})</summary>
+    <summary><CaretDown />{t('எங்கும் சரி என்றவை', 'Accepted everywhere')} ({view.accepted.length})</summary>
     <div class="row">
       {#each view.accepted as word (word)}
-        <button onclick={() => send('accept_word', { word, accept: false })} title="Take it back">{word}<X /></button>
+        <button onclick={() => send('accept_word', { word, accept: false })} title={t('திரும்பப் பெறு', 'Take it back')}>{word}<X /></button>
       {/each}
     </div>
   </details>
@@ -208,10 +213,10 @@
 
 {#snippet lineForm()}
   <form class="row line" onsubmit={saveLine}>
-    <TamilInput bind:value={draft} label={editing.add ? 'New line' : 'Line text'} focus />
-    <button class="primary">சேமி · Save</button>
-    <button type="button" onclick={() => (editing = null)}>ரத்து · Cancel</button>
-    {#if !editing.add}<small>Saving an empty line removes it.</small>{/if}
+    <TamilInput bind:value={draft} label={editing.add ? t('புதிய வரி', 'New line') : t('வரியின் உரை', 'Line text')} focus />
+    <button class="primary">{t('சேமி', 'Save')}</button>
+    <button type="button" onclick={() => (editing = null)}>{t('ரத்து', 'Cancel')}</button>
+    {#if !editing.add}<small>{t('காலியாகச் சேமித்தால் வரி நீங்கும்.', 'Saving an empty line removes it.')}</small>{/if}
   </form>
 {/snippet}
 
@@ -240,6 +245,7 @@
   p.heading { font-weight: 700; text-align: center; }
   p.source { text-align: right; }
   p.footnote { font-size: 0.9rem; }
+  li.start:not(:first-child) { margin-top: var(--s4); }
   li.furniture p { color: var(--muted); font-size: 0.85rem; }
   .kind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 0.85rem; font-weight: 600; margin: var(--s1) 0 var(--s3); }
   .decide ul { margin: 0; padding-left: var(--s4); font-size: 0.8rem; color: var(--muted); }

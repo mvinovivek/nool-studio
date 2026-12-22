@@ -1,14 +1,15 @@
 <script>
   // Who the app owes its checks to. Kept in step with docs/credits.md.
   import ArrowLeft from 'phosphor-svelte/lib/ArrowLeft'
+  import { t } from './settings.svelte.js'
 
   let { onback } = $props()
 
   const words = [
-    ['கணியம் அறக்கட்டளை · Kaniyam Foundation', 'Tamil word frequencies (all_tamil_words), and its contributors.', 'Public Domain', 'github.com/KaniyamFoundation/all_tamil_words'],
-    ['சொற்குவை · Sorkuvai', 'செந்தமிழ்ச் சொற்பிறப்பியல் அகரமுதலித் திட்ட இயக்ககம், Government of Tamil Nadu. Site designed and maintained by கார்க்கி ஆராய்ச்சி நிறுவனம் (Karky Research Foundation).', 'CC BY-SA 4.0', 'sorkuvai.tn.gov.in'],
+    [t('கணியம் அறக்கட்டளை', 'Kaniyam Foundation'), 'Tamil word frequencies (all_tamil_words), and its contributors.', 'Public Domain', 'github.com/KaniyamFoundation/all_tamil_words'],
+    [t('சொற்குவை', 'Sorkuvai'), 'செந்தமிழ்ச் சொற்பிறப்பியல் அகரமுதலித் திட்ட இயக்ககம், Government of Tamil Nadu. Site designed and maintained by கார்க்கி ஆராய்ச்சி நிறுவனம் (Karky Research Foundation).', 'CC BY-SA 4.0', 'sorkuvai.tn.gov.in'],
     ['Miron Winslow', 'A Comprehensive Tamil and English Dictionary, 1862. Digitised by the Digital Dictionaries of South Asia, University of Chicago.', 'Out of copyright', 'dsal.uchicago.edu/dictionaries/winslow'],
-    ['நீச்சல்காரன் · Neechalkaran', 'Tamil-corpus, where the Winslow and Sorkuvai files were gathered from.', '', 'github.com/neechalkaran/Tamil-corpus'],
+    [t('நீச்சல்காரன்', 'Neechalkaran'), 'Tamil-corpus, where the Winslow and Sorkuvai files were gathered from.', '', 'github.com/neechalkaran/Tamil-corpus'],
   ]
   const tools = [
     ['ThamizhiMorph', 'K. Sarveswaran and colleagues. Recognises inflected words.', 'Apache-2.0'],
@@ -22,10 +23,10 @@
 </script>
 
 <main class="page narrow">
-  <button class="quiet rise" onclick={onback}><ArrowLeft /><span>திரும்பு <small>Back</small></span></button>
-  <h1 class="rise" style="--i: 1">நன்றி <small>Credits. This app exists because these people shared their work.</small></h1>
+  <button class="quiet rise" onclick={onback}><ArrowLeft />{t('திரும்பு', 'Back')}</button>
+  <h1 class="rise" style="--i: 1">{t('நன்றி', 'Credits')}<small>{t('இவர்கள் தம் உழைப்பைப் பகிர்ந்ததால் இந்தச் செயலி உள்ளது.', 'This app exists because these people shared their work.')}</small></h1>
 
-  <h2 class="rise" style="--i: 2">சொற்களும் அகராதிகளும் <small>Words and dictionaries</small></h2>
+  <h2 class="rise" style="--i: 2">{t('சொற்களும் அகராதிகளும்', 'Words and dictionaries')}</h2>
   <ul>
     {#each words as [name, what, terms, at], i (name)}
       <li class="tray rise" style="--i: {i + 3}">
@@ -39,7 +40,7 @@
   </ul>
   <p class="note">The word list made from these is offered under CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0).</p>
 
-  <h2>கருவிகள் <small>Tools</small></h2>
+  <h2>{t('கருவிகள்', 'Tools')}</h2>
   <ul>
     {#each tools as [name, what, terms] (name)}
       <li class="tray"><div class="plate"><strong>{name}</strong><p>{what}</p><small>{terms}</small></div></li>

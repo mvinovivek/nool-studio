@@ -8,7 +8,9 @@
   import TextIndent from 'phosphor-svelte/lib/TextIndent'
   import TextOutdent from 'phosphor-svelte/lib/TextOutdent'
   import Trash from 'phosphor-svelte/lib/Trash'
-  import { roles } from './roles.js'
+  import Rows from 'phosphor-svelte/lib/Rows'
+  import { roles, roleName } from './roles.js'
+  import { settings, set, t } from './settings.svelte.js'
 
   let { view, send, onselect } = $props()
 
@@ -16,7 +18,6 @@
   let anchor = null
   const left = new Set(['header', 'page_number', 'noise'])
   const apart = (l) => left.has(l.role) || l.role === 'footnote'
-  const name = (role) => roles.find(([v]) => v === (role || 'prose'))?.[1].split(' · ')
 
   // consecutive lines of one block
   let groups = $derived.by(() => {
@@ -48,6 +49,8 @@
 
   const format = (change) => send('edit_text', { edit: { kind: 'format', lines: picked, role: null, para: null, indent: null, ...change } })
 
+  const group = (keep, size = 0) => send('edit_text', { edit: { kind: 'group', lines: picked, keep, size } })
+
   async function move(up) {
     const line = one
     if (await send('edit_text', { edit: { kind: 'move', line, up } })) chosen = [line + (up ? -1 : 1)]
@@ -58,29 +61,38 @@
   }
 </script>
 
-<div class="bar" role="toolbar" aria-label="Arrange the chosen lines">
-  <select aria-label="Kind of the chosen lines" disabled={!picked.length} value="" onchange={(e) => { format({ role: e.target.value }); e.target.value = '' }}>
-    <option value="" disabled>{picked.length ? `${picked.length} வரி · வகை / Kind` : 'வரியைத் தேர்ந்தெடு · Click a line'}</option>
-    {#each roles as [value, label] (value)}<option {value}>{label}</option>{/each}
+<div class="bar" role="toolbar" aria-label={t('தேர்ந்த வரிகளை அமை', 'Arrange the chosen lines')}>
+  <select aria-label={t('தேர்ந்த வரிகளின் வகை', 'Kind of the chosen lines')} disabled={!picked.length} value="" onchange={(e) => { format({ role: e.target.value }); e.target.value = '' }}>
+    <option value="" disabled>{picked.length ? `${picked.length} ${t('வரி: வகை', 'lines: kind')}` : t('வரியைத் தேர்ந்தெடுக்கவும்', 'Click a line')}</option>
+    {#each roles() as [value, label] (value)}<option {value}>{label}</option>{/each}
   </select>
-  <button disabled={!picked.length} onclick={() => format({ para: true })} title="Start a new paragraph at the first chosen line"><Paragraph /><span>புதிய பத்தி <small>New paragraph</small></span></button>
-  <button disabled={!picked.length} onclick={() => format({ para: false })} title="Join the chosen lines to the paragraph above"><ArrowsMerge /><span>மேலே இணை <small>Join above</small></span></button>
+  <span class="makes">
+    <button class="primary" disabled={!picked.length} onclick={() => group(true)} title={t('தேர்ந்த வரிகள் ஒரு பாடல்; வரி முடிவுகள் அப்படியே', 'The chosen lines become one stanza and keep their line endings')}><Rows />{t('பாடல்', 'Stanza')}</button>
+    <span class="split">
+      <button disabled={picked.length <= settings.stanza} onclick={() => group(true, settings.stanza)} title={t('தேர்ந்த வரிகளைப் பல பாடல்களாகப் பிரி', 'Cut the chosen lines into stanzas of this many')}><Rows />{t('பிரி: ஒவ்வொரு', 'Split every')}</button>
+      <select aria-label={t('ஒரு பாடலின் அடிகள்', 'Lines in each stanza')} value={settings.stanza} onchange={(e) => set('stanza', Number(e.currentTarget.value))}>
+        {#each [2, 3, 4, 5, 6, 7, 8, 10, 12] as n (n)}<option value={n}>{n}</option>{/each}
+      </select>
+    </span>
+    <button disabled={!picked.length} onclick={() => group(false)} title={t('தேர்ந்த வரிகள் தொடர்ந்து ஓடும் ஒரு பத்தி', 'The chosen lines flow as one paragraph')}><Paragraph />{t('பத்தி', 'Paragraph')}</button>
+    <button disabled={!picked.length} onclick={() => format({ para: false })} title={t('மேலுள்ள பத்தியுடன் இணை', 'Join the chosen lines to the block above')}><ArrowsMerge />{t('மேலே இணை', 'Join above')}</button>
+  </span>
   <span class="icons">
-    <button class="icon" disabled={!poem} onclick={() => format({ indent: -1 })} title="Less indent (verse lines)" aria-label="Less indent"><TextOutdent /></button>
-    <button class="icon" disabled={!poem} onclick={() => format({ indent: 1 })} title="More indent (verse lines)" aria-label="More indent"><TextIndent /></button>
-    <button class="icon" disabled={one === null || one === 0} onclick={() => move(true)} title="Move line up" aria-label="Move line up"><ArrowUp /></button>
-    <button class="icon" disabled={one === null || one === view.lines.length - 1} onclick={() => move(false)} title="Move line down" aria-label="Move line down"><ArrowDown /></button>
-    <button class="icon" disabled={!picked.length} onclick={remove} title="Delete chosen lines (Undo brings them back)" aria-label="Delete chosen lines"><Trash /></button>
+    <button class="icon" disabled={!poem} onclick={() => format({ indent: -1 })} title={t('உள்தள்ளலைக் குறை', 'Less indent (verse lines)')} aria-label={t('உள்தள்ளலைக் குறை', 'Less indent')}><TextOutdent /></button>
+    <button class="icon" disabled={!poem} onclick={() => format({ indent: 1 })} title={t('உள்தள்ளலைக் கூட்டு', 'More indent (verse lines)')} aria-label={t('உள்தள்ளலைக் கூட்டு', 'More indent')}><TextIndent /></button>
+    <button class="icon" disabled={one === null || one === 0} onclick={() => move(true)} title={t('வரியை மேலே நகர்த்து', 'Move line up')} aria-label={t('வரியை மேலே நகர்த்து', 'Move line up')}><ArrowUp /></button>
+    <button class="icon" disabled={one === null || one === view.lines.length - 1} onclick={() => move(false)} title={t('வரியைக் கீழே நகர்த்து', 'Move line down')} aria-label={t('வரியைக் கீழே நகர்த்து', 'Move line down')}><ArrowDown /></button>
+    <button class="icon" disabled={!picked.length} onclick={remove} title={t('தேர்ந்த வரிகளை நீக்கு (செயல்தவிர் மீட்கும்)', 'Delete chosen lines (Undo brings them back)')} aria-label={t('வரிகளை நீக்கு', 'Delete chosen lines')}><Trash /></button>
   </span>
 </div>
-<p class="hint">ஒவ்வொரு பெட்டியும் ஒரு பத்தி · Each box is one paragraph in the book. Shift+click chooses a range.</p>
+<p class="hint">{t('ஒவ்வொரு பெட்டியும் ஒரு பத்தி அல்லது பாடல். Shift+அழுத்தினால் பல வரிகள்.', 'Each box is one paragraph or stanza in the book. Shift+click chooses a range.')}</p>
 
 {#each groups as g (g.lines[0])}
   <section class:left={left.has(g.role)}>
     <header>
-      <span>{name(g.role)[0]}<small>{name(g.role)[1]}</small></span>
-      {#if g.carried && !apart(view.lines[g.lines[0]])}<small>continues from the page before</small>{/if}
-      {#if left.has(g.role)}<small>left out of the book</small>{/if}
+      <span>{roleName(g.role)}</span>
+      {#if g.carried && !apart(view.lines[g.lines[0]])}<small>{t('முந்தைய பக்கத்தின் தொடர்ச்சி', 'continues from the page before')}</small>{/if}
+      {#if left.has(g.role)}<small>{t('நூலில் சேராது', 'left out of the book')}</small>{/if}
     </header>
     <div>
       {#each g.lines as i (i)}
@@ -96,8 +108,12 @@
 
 <style>
   .bar { position: sticky; top: var(--tools); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3) 0; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
-  .icons { grid-column: 1 / -1; display: flex; gap: var(--s2); }
+  .makes, .icons { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .bar > select { flex-basis: 100%; max-width: none; }
+  /* the button and its number read as one control */
+  .split { display: flex; }
+  .split button { border-radius: var(--r-md) 0 0 var(--r-md); }
+  .split select { border-radius: 0 var(--r-md) var(--r-md) 0; margin-left: -1px; }
   .hint { margin: var(--s3) 0; font-size: 0.8rem; color: var(--muted); }
   section { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--s3); margin-bottom: var(--s2); }
   header { padding-top: var(--s2); font-size: 0.8rem; font-weight: 600; line-height: 1.4; }

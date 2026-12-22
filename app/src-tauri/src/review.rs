@@ -42,6 +42,9 @@ pub enum Edit {
     Format { lines: Vec<usize>, role: Option<String>, para: Option<bool>, indent: Option<i8> },
     /// Swap a line with the one above or below.
     Move { line: usize, up: bool },
+    /// Make the chosen lines stanzas that keep their line endings (of `size` lines each, 0 for one stanza),
+    /// or one paragraph that flows.
+    Group { lines: Vec<usize>, keep: bool, size: usize },
     /// Take lines out.
     Remove { lines: Vec<usize> },
 }
@@ -183,6 +186,32 @@ fn apply(page: &mut PageText, edit: &Edit) -> Result<()> {
                     // poems are printed from two steps in; see export.rs
                     line.indent = (line.indent.max(2) as i16 + i16::from(*by)).clamp(2, 40) as u8;
                 }
+            }
+        }
+        Edit::Group { lines, keep, size } => {
+            let mut at: Vec<usize> = lines.clone();
+            at.sort_unstable();
+            at.dedup();
+            if at.last().is_some_and(|&l| l >= page.lines.len()) {
+                return Err(gone.into());
+            }
+            let after = at.last().map(|&l| l + 1);
+            at.retain(|&l| !crate::layout::FURNITURE.contains(&page.lines[l].role.as_str()) && page.lines[l].role != "footnote");
+            for (n, &l) in at.iter().enumerate() {
+                let line = &mut page.lines[l];
+                line.cont = false;
+                line.para = Some(n == 0 || (*keep && *size > 0 && n % size == 0));
+                if !*keep {
+                    line.role = "prose".into();
+                } else if line.role != "quote" {
+                    line.role = "verse".into();
+                    line.indent = line.indent.max(2);
+                }
+            }
+            // what follows does not slip into the last group
+            if let Some(next) = after.and_then(|l| page.lines.get_mut(l)) {
+                next.para = Some(true);
+                next.cont = false;
             }
         }
         Edit::Move { line, up } => {

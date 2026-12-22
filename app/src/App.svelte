@@ -7,10 +7,17 @@
   import ProjectView from './ProjectView.svelte'
   import Viewer from './Viewer.svelte'
   import Doubts from './Doubts.svelte'
+  import Settings from './Settings.svelte'
 
-  let screen = $state('home') // home | new | project | page | doubts | credits
+  let screen = $state('home') // home | new | project | page | doubts | credits | settings
   let opened = $state(null) // { path, project, note }
   let part = $state(0)
+
+  let back = 'home' // where Settings returns to
+  function settingsFrom(here) {
+    back = here
+    screen = 'settings'
+  }
 
   function show(result) {
     opened = result
@@ -32,15 +39,18 @@
         }}
         onclose={() => (screen = 'home')}
         ondoubts={() => (screen = 'doubts')}
+        onsettings={() => settingsFrom('project')}
       />
     {:else if screen === 'page'}
-      <Viewer project={opened.project} {part} onchange={(project) => (opened.project = project)} onback={() => (screen = 'project')} />
+      <Viewer project={opened.project} {part} onchange={(project) => (opened.project = project)} onback={() => (screen = 'project')} onsettings={() => settingsFrom('page')} />
+    {:else if screen === 'settings'}
+      <Settings onback={() => (screen = back)} />
     {:else if screen === 'credits'}
       <Credits onback={() => (screen = 'home')} />
     {:else if screen === 'doubts'}
       <Doubts onback={() => (screen = 'project')} />
     {:else}
-      <Home onnew={() => (screen = 'new')} onopened={show} oncredits={() => (screen = 'credits')} />
+      <Home onnew={() => (screen = 'new')} onopened={show} oncredits={() => (screen = 'credits')} onsettings={() => settingsFrom('home')} />
     {/if}
   </div>
 {/key}

@@ -15,6 +15,7 @@
   import Warning from 'phosphor-svelte/lib/Warning'
   import X from 'phosphor-svelte/lib/X'
   import { reveal } from './motion.js'
+  import { t } from './settings.svelte.js'
 
   let { oncreated, oncancel } = $props()
 
@@ -40,7 +41,7 @@
   }
 
   async function chooseText() {
-    const path = await open({ filters: [{ name: 'Word or text', extensions: ['docx', 'txt'] }] })
+    const path = await open({ filters: [{ name: t('Word அல்லது உரை', 'Word or text'), extensions: ['docx', 'txt'] }] })
     if (!path) return
     textFile = path
     name ||= path.split(/[\\/]/).pop().replace(/\.(docx|txt)$/i, '')
@@ -77,16 +78,16 @@
 </script>
 
 <main class="page narrow">
-  <button class="quiet rise" type="button" onclick={oncancel} disabled={busy}><ArrowLeft /><span>ரத்து <small>Cancel</small></span></button>
-  <h1 class="rise" style="--i: 1">புதிய திட்டம் <small>New project</small></h1>
+  <button class="quiet rise" type="button" onclick={oncancel} disabled={busy}><ArrowLeft />{t('ரத்து', 'Cancel')}</button>
+  <h1 class="rise" style="--i: 1">{t('புதிய திட்டம்', 'New project')}</h1>
 
   <form onsubmit={create} class="stack">
     <fieldset class="choices rise" style="--i: 2">
-      <legend>எப்படித் தொடங்குவது? <small>How do you want to start?</small></legend>
-      {#each [['scan', Scan, 'PDF-ஐப் படி', 'Read my PDF', 'The app reads the pages. Needs a Sarvam key.'], ['text', TextAa, 'என்னிடம் உரை உள்ளது', 'I already have the text', 'From Google Docs or Word. Free.']] as [value, Icon, tamil, english, more] (value)}
+      <legend>{t('எப்படித் தொடங்குவது?', 'How do you want to start?')}</legend>
+      {#each [['scan', Scan, t('PDF-ஐப் படி', 'Read my PDF'), t('செயலி பக்கங்களைப் படிக்கும். Sarvam சாவி தேவை.', 'The app reads the pages. Needs a Sarvam key.')], ['text', TextAa, t('என்னிடம் உரை உள்ளது', 'I already have the text'), t('Google Docs அல்லது Word-இலிருந்து. இலவசம்.', 'From Google Docs or Word. Free.')]] as [value, Icon, title, more] (value)}
         <button type="button" class="choice" class:chosen={kind === value} aria-pressed={kind === value} onclick={() => (kind = value)}>
           <span class="badge"><Icon /></span>
-          <span class="grow">{tamil}<small>{english}</small><small>{more}</small></span>
+          <span class="grow">{title}<small>{more}</small></span>
           <span class="tick"><CheckCircle weight="fill" /></span>
         </button>
       {/each}
@@ -95,12 +96,12 @@
     {#if kind === 'text'}
       <section class="tray" transition:slide={reveal}>
         <div class="plate stack">
-          <h2>உரை <small>Your text: a Word or text file, or paste it below</small></h2>
-          <div><button type="button" onclick={chooseText}><UploadSimple /><span>கோப்பைத் தேர்ந்தெடு <small>Choose a .docx or .txt file</small></span></button></div>
+          <h2>{t('உங்கள் உரை', 'Your text')}<small>{t('Word அல்லது உரைக் கோப்பு, அல்லது கீழே ஒட்டவும்', 'A Word or text file, or paste it below')}</small></h2>
+          <div><button type="button" onclick={chooseText}><UploadSimple />{t('.docx அல்லது .txt கோப்பைத் தேர்ந்தெடு', 'Choose a .docx or .txt file')}</button></div>
           {#if textFile}
             <p class="row path"><span class="grow">{textFile}</span><button type="button" class="icon quiet" onclick={() => (textFile = '')} aria-label="Remove this file"><X /></button></p>
           {:else}
-            <textarea bind:value={pasted} rows="6" aria-label="Paste the text here" placeholder="இங்கே ஒட்டவும் · Paste here"></textarea>
+            <textarea bind:value={pasted} rows="6" aria-label="Paste the text here" placeholder={t('இங்கே ஒட்டவும்', 'Paste here')}></textarea>
           {/if}
         </div>
       </section>
@@ -108,30 +109,30 @@
 
     <section class="tray rise" style="--i: 3">
       <div class="plate stack">
-        <div class="head"><span class="badge"><FilePdf /></span><h2>புத்தகம் <small>{kind === 'scan' ? 'The book (PDF)' : 'The scanned PDF, if you have it (recommended: you can then compare with the page)'}</small></h2></div>
-        <div><button type="button" onclick={choosePdf}><UploadSimple /><span>PDF-ஐத் தேர்ந்தெடு <small>Choose the PDF</small></span></button></div>
+        <div class="head"><span class="badge"><FilePdf /></span><h2>{t('புத்தகம் (PDF)', 'The book (PDF)')}{#if kind !== 'scan'}<small>{t('ஸ்கேன் PDF இருந்தால் சேர்க்கவும்; பக்கத்துடன் ஒப்பிடலாம்', 'The scanned PDF, if you have it: you can then compare with the page')}</small>{/if}</h2></div>
+        <div><button type="button" onclick={choosePdf}><UploadSimple />{t('PDF-ஐத் தேர்ந்தெடு', 'Choose the PDF')}</button></div>
         {#if source}<p class="path">{source}</p>{/if}
-        <label class="stack name">பெயர் <small>Project name</small><input type="text" bind:value={name} maxlength="80" aria-label="Project name" /></label>
+        <label class="stack name">{t('திட்டத்தின் பெயர்', 'Project name')}<input type="text" bind:value={name} maxlength="80" aria-label="Project name" /></label>
       </div>
     </section>
 
     <section class="tray rise" style="--i: 4">
       <div class="plate stack">
-        <div class="head"><span class="badge"><Books /></span><h2>ஒரு பகுதியில் எத்தனை பக்கங்கள்? <small>Pages in one part. You can change this later without losing work.</small></h2></div>
+        <div class="head"><span class="badge"><Books /></span><h2>{t('ஒரு பகுதியில் எத்தனை பக்கங்கள்?', 'Pages in one part')}<small>{t('பின்னர் மாற்றலாம்; வேலை இழக்காது.', 'You can change this later without losing work.')}</small></h2></div>
         <div class="segments" role="group" aria-label="Pages in one part">
           {#each [5, 10, 20, 50] as n (n)}
             <button type="button" class:on={size === n} aria-pressed={size === n} onclick={() => (size = n)}>{n}</button>
           {/each}
         </div>
-        <div class="head keep"><span class="badge"><FolderSimple /></span><h2>எங்கே சேமிக்க வேண்டும்? <small>Where to keep it. A new folder with the project's name is made here.</small></h2></div>
-        <div class="row"><p class="path grow">{location}</p><button type="button" onclick={chooseLocation}><span>மாற்று <small>Change</small></span></button></div>
+        <div class="head keep"><span class="badge"><FolderSimple /></span><h2>{t('எங்கே சேமிக்க வேண்டும்?', 'Where to keep it')}<small>{t('திட்டத்தின் பெயரில் இங்கே ஒரு கோப்புறை உருவாகும்.', "A new folder with the project's name is made here.")}</small></h2></div>
+        <div class="row"><p class="path grow">{location}</p><button type="button" onclick={chooseLocation}>{t('மாற்று', 'Change')}</button></div>
       </div>
     </section>
 
     {#if error}<p class="error" role="alert"><Warning />{error}</p>{/if}
     <div class="row centre">
       <button class="primary big go" disabled={busy || !ready}>
-        <span>{busy ? 'உருவாக்கப்படுகிறது…' : 'திட்டத்தை உருவாக்கு'} <small>{busy ? 'Creating' : 'Create project'}</small></span>
+        <span>{busy ? t('உருவாக்கப்படுகிறது…', 'Creating…') : t('திட்டத்தை உருவாக்கு', 'Create project')}</span>
         <span class="orb">{#if busy}<CircleNotch class="spin" />{:else}<ArrowRight />{/if}</span>
       </button>
     </div>

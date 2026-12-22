@@ -3,7 +3,9 @@
   // The list always holds the exact spelling and the English letters, so any word can be typed, known or not.
   // Up/Down or 1-9 choose; Space or Enter takes the choice; Esc keeps the English. A Tamil keyboard passes through.
   import { invoke } from '@tauri-apps/api/core'
+  import Keyboard from 'phosphor-svelte/lib/Keyboard'
   import { toTamil } from './translit.js'
+  import { t } from './settings.svelte.js'
   import { typing, setTamil, preferred, prefer } from './typing.svelte.js'
 
   let { value = $bindable(''), label, placeholder = '', focus = false } = $props()
@@ -19,8 +21,9 @@
     if (!shown) return []
     const list = known.slice(0, 5).map((text) => ({ text, note: '' }))
     const spelled = list.find((c) => c.text === shown)
-    if (spelled) spelled.note = 'as typed'
-    else list.push({ text: shown, note: 'as typed' })
+    const asTyped = t('அப்படியே', 'as typed')
+    if (spelled) spelled.note = asTyped
+    else list.push({ text: shown, note: asTyped })
     list.push({ text: latin, note: 'English' })
     // letters that spell one thing on purpose (n-, _, N L R inside a word): that spelling leads
     const meant = /n-|_|.[NLR]/.test(latin)
@@ -150,11 +153,12 @@
   <span class="line">
     <input bind:this={box} type="text" bind:value {placeholder} aria-label={label} lang="ta" spellcheck="false" autocomplete="off"
       onbeforeinput={beforeinput} onkeydown={keydown} onpointerdown={commit} onblur={commit} />
-    <button type="button" class="mode" aria-pressed={typing.tamil} title="Typing in {typing.tamil ? 'Tamil' : 'English'} (Ctrl+Space)"
-      onpointerdown={(e) => e.preventDefault()} onclick={() => { commit(); setTamil(!typing.tamil); box.focus() }}>{typing.tamil ? 'அ' : 'A'}</button>
+    <button type="button" class="mode" aria-pressed={typing.tamil} aria-label={t('தமிழ்த் தட்டச்சு', 'Tamil typing')}
+      title={typing.tamil ? t('தமிழ்த் தட்டச்சு இயக்கத்தில் (Ctrl+Space)', 'Typing in Tamil (Ctrl+Space)') : t('ஆங்கிலத் தட்டச்சு (Ctrl+Space)', 'Typing in English (Ctrl+Space)')}
+      onpointerdown={(e) => e.preventDefault()} onclick={() => { commit(); setTamil(!typing.tamil); box.focus() }}><Keyboard weight={typing.tamil ? 'fill' : 'regular'} /></button>
   </span>
   {#if choices.length}
-    <span class="choices" role="listbox" aria-label="Choices for {latin}">
+    <span class="choices" role="listbox" aria-label={`${t('தேர்வுகள்', 'Choices for')} ${latin}`}>
       {#each choices as c, i (i)}
         <button type="button" role="option" aria-selected={i === at} onpointerdown={(e) => e.preventDefault()} onclick={() => pick(i)}>
           <kbd>{i + 1}</kbd><span>{c.text}</span><em>{c.note}</em>
@@ -169,6 +173,8 @@
   .line { display: flex; gap: var(--s2); }
   input { flex: 1; min-width: 0; }
   .mode { width: var(--control); padding: 0; flex: none; }
+  .mode[aria-pressed='true'] { background: var(--tint-strong); border-color: var(--accent); color: var(--accent); }
+  .mode :global(svg) { font-size: 1.25rem; }
   .choices { position: absolute; z-index: 5; top: calc(100% + var(--s1)); left: 0; width: 17rem; display: grid; padding: var(--s1); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--float); }
   .choices button { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 2rem; padding: 0 var(--s2); border: 0; background: transparent; font-weight: 500; text-align: left; justify-content: stretch; }
   .choices button[aria-selected='true'] { background: var(--tint-strong); }

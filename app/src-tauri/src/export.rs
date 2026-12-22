@@ -164,8 +164,12 @@ pub fn docx(title: &str, note: &str, blocks: &[Block]) -> Result<Vec<u8>, String
             Block::Heading { text } => paragraph("Heading2", 0, &run(text, false)),
             Block::Para { lead, text } if lead.is_empty() => paragraph("Normal", 0, &run(text, false)),
             Block::Para { lead, text } => paragraph("Normal", 0, &(run(&format!("{lead} "), true) + &run(text, false))),
-            Block::Lines { quote, lines } => lines.iter()
-                .map(|(i, t)| paragraph(if *quote { "Quote" } else { "Verse" }, *i, &run(t, false)))
+            Block::Lines { quote, lines } => lines.iter().enumerate()
+                .map(|(n, (i, t))| {
+                    let p = paragraph(if *quote { "Quote" } else { "Verse" }, *i, &run(t, false));
+                    // a clear gap after the last line of a stanza
+                    if n + 1 == lines.len() { p.replacen("</w:pPr>", "<w:spacing w:after=\"280\"/></w:pPr>", 1) } else { p }
+                })
                 .collect(),
             Block::Source { text } => paragraph("Source", 0, &run(text, false)),
             Block::Footnote { text } => paragraph("Footnote", 0, &run(text, false)),
@@ -252,7 +256,7 @@ const TEMPLATE: &str = r##"
   } else if b.kind == "para" {
     par({ if b.lead != "" { strong(b.lead); [ ] }; b.text })
   } else if b.kind == "lines" {
-    block(inset: (left: 1.5em), {
+    block(above: 1.8em, below: 1.8em, inset: (left: 1.5em), {
       set par(justify: false, hanging-indent: 2em)
       set text(style: if b.quote { "italic" } else { "normal" })
       for l in b.lines { par(spacing: 0.6em, { h(l.at(0) * 0.6em); l.at(1) }) }
@@ -366,6 +370,21 @@ mod tests {
         // prose told to join cannot join a verse
         lines.push(Line { para: Some(false), ..line("prose", 0, false, "ஆறு") });
         assert_eq!(starts(&lines)[5], true);
+    }
+
+    #[test]
+    fn stanzas_keep_their_lines_and_stand_apart() {
+        let dir = std::env::temp_dir().join(format!("nool-stanza-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lines: Vec<Line> = (1..=9).map(|n| line("prose", 0, false, &format!("அடி {n}"))).collect();
+        crate::review::create(&dir, 1, lines).unwrap();
+        crate::review::edit(&dir, 1, &crate::review::Edit::Group { lines: (0..8).collect(), keep: true, size: 4 }).unwrap();
+        let page = crate::review::read(&dir, 1).unwrap().unwrap();
+        let made = blocks(&page.lines);
+        let sizes: Vec<usize> = made.iter().map(|b| match b { Block::Lines { lines, .. } => lines.len(), _ => 0 }).collect();
+        assert_eq!(sizes, [4, 4, 0], "{made:?}"); // the ninth line stays a paragraph of its own
+        assert_eq!(plain("t", "", &made).matches("\n\n").count(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

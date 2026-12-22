@@ -8,13 +8,15 @@
   import CircleNotch from 'phosphor-svelte/lib/CircleNotch'
   import Heart from 'phosphor-svelte/lib/Heart'
   import FolderOpen from 'phosphor-svelte/lib/FolderOpen'
+  import GearSix from 'phosphor-svelte/lib/GearSix'
   import Plant from 'phosphor-svelte/lib/Plant'
   import Trash from 'phosphor-svelte/lib/Trash'
   import Warning from 'phosphor-svelte/lib/Warning'
   import Meter from './Meter.svelte'
   import { move } from './motion.js'
+  import { t } from './settings.svelte.js'
 
-  let { onnew, onopened, oncredits } = $props()
+  let { onnew, onopened, oncredits, onsettings } = $props()
 
   let recent = $state(null)
   let busy = $state(false)
@@ -42,14 +44,14 @@
   }
 
   async function browse() {
-    const path = await open({ directory: true, title: 'Choose the project folder' })
+    const path = await open({ directory: true, title: t('திட்டக் கோப்புறையைத் தேர்ந்தெடுக்கவும்', 'Choose the project folder') })
     if (path) openPath(path)
   }
 
   async function restore() {
-    const zip = await open({ title: 'Choose the backup zip', filters: [{ name: 'Zip', extensions: ['zip'] }] })
+    const zip = await open({ title: t('காப்புப்பிரதி zip-ஐத் தேர்ந்தெடுக்கவும்', 'Choose the backup zip'), filters: [{ name: 'Zip', extensions: ['zip'] }] })
     if (!zip) return
-    const parent = await open({ directory: true, title: 'Where should the project be put?', defaultPath: await invoke('default_location') })
+    const parent = await open({ directory: true, title: t('திட்டத்தை எங்கே வைக்க வேண்டும்?', 'Where should the project be put?'), defaultPath: await invoke('default_location') })
     if (!parent) return
     error = ''
     busy = true
@@ -70,29 +72,30 @@
 <main class="page home">
   <div class="intro stack">
     <span class="mark rise"><BookOpenText weight="duotone" /></span>
-    <h1 class="rise" style="--i: 1">நூல் <small>Nool Studio</small></h1>
-    <p class="lead rise" style="--i: 2">பழைய நூல்களைப் பிழையின்றி மீண்டும் அச்சிடுங்கள் <small>Turn a scanned book into clean, checked Tamil text.</small></p>
+    <h1 class="rise" style="--i: 1">{t('நூல்', 'Nool Studio')}</h1>
+    <p class="lead rise" style="--i: 2">{t('பழைய நூல்களைப் பிழையின்றி மீண்டும் அச்சிடுங்கள்', 'Turn a scanned book into clean, checked Tamil text.')}</p>
     <div class="actions rise" style="--i: 3">
       <button class="primary big go" onclick={onnew} disabled={busy}>
-        <span>புதிய திட்டம் <small>New project</small></span><span class="orb"><ArrowRight /></span>
+        <span>{t('புதிய திட்டம்', 'New project')}</span><span class="orb"><ArrowRight /></span>
       </button>
-      <button class="big" onclick={browse} disabled={busy}><FolderOpen /><span>திட்டத்தைத் திற <small>Open a project folder</small></span></button>
-      <button class="quiet" onclick={restore} disabled={busy}><ClockCounterClockwise /><span>காப்புப்பிரதியிலிருந்து மீட்டெடு <small>Restore from a backup</small></span></button>
-      <button class="quiet" onclick={oncredits}><Heart /><span>நன்றி <small>Credits</small></span></button>
+      <button class="big" onclick={browse} disabled={busy}><FolderOpen />{t('திட்டத்தைத் திற', 'Open a project folder')}</button>
+      <button class="quiet" onclick={restore} disabled={busy}><ClockCounterClockwise />{t('காப்புப்பிரதியிலிருந்து மீட்டெடு', 'Restore from a backup')}</button>
+      <button class="quiet" onclick={onsettings}><GearSix />{t('அமைப்புகள்', 'Settings')}</button>
+      <button class="quiet" onclick={oncredits}><Heart />{t('நன்றி', 'Credits')}</button>
     </div>
-    {#if busy}<p class="notice good" role="status"><CircleNotch class="spin" /><span>திறக்கப்படுகிறது… <small>Opening</small></span></p>{/if}
+    {#if busy}<p class="notice good" role="status"><CircleNotch class="spin" />{t('திறக்கப்படுகிறது…', 'Opening…')}</p>{/if}
     {#if error}<p class="error" role="alert"><Warning />{error}</p>{/if}
   </div>
 
   <section class="stack rise" style="--i: 2">
-    <h2>உங்கள் திட்டங்கள் <small>Your projects</small></h2>
+    <h2>{t('உங்கள் திட்டங்கள்', 'Your projects')}</h2>
     {#if recent === null}
       {#each [0, 1] as i (i)}<div class="tray"><div class="plate ghost"></div></div>{/each}
     {:else if !recent.length}
       <div class="tray">
         <div class="plate empty">
           <span class="badge"><Plant /></span>
-          <p>இன்னும் திட்டங்கள் இல்லை <small>No books yet. Press “New project” to add your first one.</small></p>
+          <p>{t('இன்னும் திட்டங்கள் இல்லை. முதல் நூலைச் சேர்க்க “புதிய திட்டம்” அழுத்தவும்.', 'No books yet. Press “New project” to add your first one.')}</p>
         </div>
       </div>
     {:else}
@@ -102,14 +105,14 @@
             {#if r.missing}
               <div class="plate missing">
                 <strong>{r.name}</strong>
-                <small>Folder not found: {r.path}. If you moved it, use “Open a project folder”.</small>
-                <button onclick={() => forget(r.path)}><Trash /><span>பட்டியலிலிருந்து நீக்கு <small>Remove from this list (files are not touched)</small></span></button>
+                <small>{t('கோப்புறை கிடைக்கவில்லை:', 'Folder not found:')} {r.path}. {t('இடம் மாற்றியிருந்தால் “திட்டத்தைத் திற” பயன்படுத்தவும்.', 'If you moved it, use “Open a project folder”.')}</small>
+                <button onclick={() => forget(r.path)}><Trash />{t('பட்டியலிலிருந்து நீக்கு (கோப்புகள் அப்படியே இருக்கும்)', 'Remove from this list (files are not touched)')}</button>
               </div>
             {:else}
               <button class="plate book" onclick={() => openPath(r.path)} disabled={busy}>
                 <span class="top"><strong class="grow">{r.name}</strong><span class="orb"><ArrowRight /></span></span>
                 <Meter value={r.checked} max={r.pages} />
-                <small>{r.checked} / {r.pages} பக்கங்கள் சரிபார்க்கப்பட்டன · pages checked</small>
+                <small>{r.checked} / {r.pages} {t('பக்கங்கள் சரிபார்க்கப்பட்டன', 'pages checked')}</small>
                 <small class="path">{r.path}</small>
               </button>
             {/if}
