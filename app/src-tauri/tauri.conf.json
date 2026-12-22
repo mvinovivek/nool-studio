@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Nool Studio",
+  "version": "0.1.0",
+  "identifier": "org.noolstudio.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Nool Studio",
+        "width": 1200,
+        "height": 850,
+        "minWidth": 800,
+        "minHeight": 600
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "resources": {
+      "resources/pdfium.dll": "pdfium.dll",
+      "resources/pdfium-LICENSE.txt": "pdfium-LICENSE.txt",
+      "resources/dll/DirectML.dll": "DirectML.dll",
+      "resources/dll/DirectML-LICENSE.txt": "DirectML-LICENSE.txt",
+      "resources/dll/msvcp140.dll": "msvcp140.dll",
+      "resources/dll/msvcp140_1.dll": "msvcp140_1.dll",
+      "resources/dll/vcruntime140.dll": "vcruntime140.dll",
+      "resources/dll/vcruntime140_1.dll": "vcruntime140_1.dll",
+      "resources/models/det/*": "models/det/",
+      "resources/models/rec/*": "models/rec/",
+      "resources/morph/*": "morph/",
+      "resources/words.tsv.gz": "words.tsv.gz",
+      "resources/typst/*": "typst/",
+      "resources/fonts/*": "fonts/"
+    }
+  }
+}

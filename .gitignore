@@ -1,0 +1,7 @@
+trials/**/out/
+target/
+*.pdf
+*.png
+.env
+__pycache__/
+!app/src-tauri/icons/*.png

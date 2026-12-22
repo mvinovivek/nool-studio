@@ -1,0 +1,85 @@
+# How the app is built
+
+Tauri 2. All logic is Rust (`app/src-tauri/src`); the window is Svelte 5 (`app/src`).
+The web view holds no files and never names a folder for page work: Rust keeps the one open project.
+
+## Rust modules
+| File | Job |
+|---|---|
+| `lib.rs` | Commands the window calls, the list of recent projects, the Sarvam key |
+| `project.rs` | The project folder: create, open, save, page pictures, backup, restore |
+| `ocr.rs` | A run over a range of pages: plan the cost, read, check, store |
+| `paddle.rs` | PP-OCRv5 Tamil detection and recognition through ONNX Runtime |
+| `sarvam.rs` | Sarvam Document AI |
+| `source.rs` | The person's own text: read `.docx`/`.txt`, cut into pages, find each scanned page in it |
+| `lexicon.rs` | Is this a Tamil word: word list, ThamizhiMorph models, sandhi, compounds |
+| `checks.rs` | Compare the two readings and flag doubtful words |
+| `difflib.rs` | Python's `SequenceMatcher`, so results match the Python original |
+| `layout.rs` | Say what each line is: verse, commentary, heading, header and so on |
+| `review.rs` | The text being proofread, edits, undo, accepted words, grouped doubts |
+| `export.rs` | Word, PDF (through Typst) and plain text |
+
+`checks.rs`, `lexicon.rs`, `layout.rs` and the paragraph rules in `export.rs` are ports from `murugavel-ocr`.
+
+## Screens (`app/src`)
+`App.svelte` switches between `Home`, `NewProject`, `ProjectView`, `Viewer` and `Doubts`.
+`ReviewText` is the text pane, `ReadBar` the reading offer and progress, `ExportBox` and `KeyForm` the cards on the
+project screen, `Meter` a progress bar. `reading.svelte.js` keeps an OCR run alive across screens.
+The look is described in `design.md`.
+
+## The project folder
+    <name>/
+      project.json      name, page count, part size, current page, checked pages, hash of book.pdf, kind
+      book.pdf          copy of the scan, read-only, verified on opening
+      source.txt        only for projects made from the person's text
+      pages/            page pictures, 2400 px wide, rebuilt from book.pdf when missing
+      ocr/paddle/       pNNNN.json: lines and boxes read on this computer
+      ocr/sarvam/       pNNNN.md: Sarvam's answer; pNNNN.job: the job number
+      review/           pNNNN.json: the text being proofread; accepted.json
+      history/          last 100 states of project.json; review/: last 50 versions of each page
+      exports/          finished files
+      README.txt
+
+The app also keeps `recent.json` in `%LOCALAPPDATA%\org.noolstudio.desktop`.
+
+### A page of text (`review/pNNNN.json`)
+    { "format": 1, "lines": [
+      { "box": [left, top, right, bottom], "role": "verse", "indent": 2, "cont": false,
+        "words": [ { "t": "word", "level": 0, "why": [], "suggest": [] } ] } ] }
+
+`level` is 0 (no doubt) to 3 (strongest). `why` holds English reasons; `ReviewText.svelte` translates them.
+Roles: prose, verse, anvaya, gloss, quote, source, heading, footnote, header, page_number, noise.
+
+## Reading a page
+1. Render the page with PDFium.
+2. PaddleOCR reads it here. The result is saved.
+3. Either Sarvam reads a one-page PDF (saved), or the matching stretch of the person's text is found.
+4. `checks.rs` uses the first text as the base and PaddleOCR for line boxes and as second reading.
+   It flags disagreements, words the lexicon does not know, sandhi mismatches, broken letter order,
+   other scripts, and verse lines that do not rhyme.
+5. At the end of the run `layout.rs` sets line roles across all the new pages, and `review.rs` stores them.
+
+A project with text and no scan skips 1 to 3 and checks the dictionary and sandhi only.
+
+## Rules that protect work and money
+- A file is written beside the old one, flushed, then renamed over it.
+- A page that has review text is never made again from OCR.
+- A page Sarvam has answered is never sent again; the job number is written as soon as it arrives.
+- Only one reading run at a time, and only one copy of the app.
+- Restoring a backup and exporting never replace an existing file.
+- Folder names from the person are cleaned of path characters and Windows reserved names.
+
+## Commands the window calls
+Projects: `default_location`, `recent_projects`, `forget_project`, `create_project`, `open_project`,
+`restore_backup`, `back_up`, `show_folder`, `set_current_page`, `set_checked`, `set_part_size`, `page_image`.
+Reading: `ocr_plan`, `ocr_run`, `ocr_stop` (progress arrives as the `ocr-progress` event), `has_key`, `save_key`.
+Text: `page_text`, `edit_text`, `undo_text`, `accept_word`, `list_doubts`, `settle_word`.
+Output: `export_book`.
+
+The window's content policy allows only the app's own files and messages to Rust; Sarvam is called from Rust.
+
+## Known limits
+- Index pages and tables have no special handling.
+- A line cannot be added above the first line of a page.
+- Own-text matching can bring in a few lines of a neighbouring page.
+- Line boxes are upright rectangles; badly skewed photographs have not been tried.

@@ -1,0 +1,317 @@
+//! The text being proofread: review/pNNNN.json, one file a page, and review/accepted.json.
+//! Before a page changes, its old version goes to history/review/, which is what Undo brings back.
+//! A page that exists is never made again from OCR, so corrections cannot be overwritten.
+use crate::checks::{Line, Word};
+use crate::project::write_safely;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const UNDO_KEPT: usize = 50;
+pub const ROLES: [&str; 11] =
+    ["prose", "verse", "anvaya", "gloss", "quote", "source", "heading", "footnote", "header", "page_number", "noise"];
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PageText {
+    pub format: u32,
+    pub lines: Vec<Line>,
+}
+
+#[derive(Serialize, Debug)]
+pub struct View {
+    pub lines: Vec<Line>,
+    pub accepted: Vec<String>,
+    pub can_undo: bool,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Edit {
+    /// Replace one word (empty removes it). Either way the doubt about it is settled.
+    Word { line: usize, word: usize, text: String },
+    /// Type a whole line again (empty removes the line).
+    Line { line: usize, text: String },
+    /// Add a line that OCR missed, below `after`.
+    Add { after: usize, text: String },
+    /// Say what a line is (verse, header ...).
+    Role { line: usize, role: String },
+}
+
+type Result<T> = std::result::Result<T, String>;
+
+fn text<E: std::fmt::Display>(what: &str) -> impl Fn(E) -> String + '_ {
+    move |e| format!("{what}: {e}")
+}
+
+pub fn page_file(dir: &Path, page: u32) -> PathBuf {
+    dir.join("review").join(format!("p{page:04}.json"))
+}
+
+fn load(dir: &Path, page: u32) -> Result<Option<PageText>> {
+    let file = page_file(dir, page);
+    if !file.exists() {
+        return Ok(None);
+    }
+    if let Ok(p) = serde_json::from_slice(&fs::read(&file).map_err(text("cannot read the page"))?) {
+        return Ok(Some(p));
+    }
+    // damaged: keep it aside and bring back the last good version
+    let earlier = snapshots(dir, page).pop().ok_or("this page's saved text is damaged and there is no earlier copy")?;
+    let good: PageText = serde_json::from_slice(&fs::read(earlier).map_err(text("cannot read the page"))?)
+        .map_err(text("this page's saved text is damaged"))?;
+    let _ = fs::copy(&file, file.with_extension("damaged"));
+    store(&file, &good)?;
+    Ok(Some(good))
+}
+
+fn store(file: &Path, page: &PageText) -> Result<()> {
+    fs::create_dir_all(file.parent().ok_or("bad path")?).map_err(text("cannot save"))?;
+    write_safely(file, &serde_json::to_vec_pretty(page).map_err(text("cannot save"))?)
+}
+
+/// Save a freshly read page. Does nothing if the page already has text.
+pub fn create(dir: &Path, page: u32, lines: Vec<Line>) -> Result<()> {
+    let file = page_file(dir, page);
+    if file.exists() {
+        return Ok(());
+    }
+    store(&file, &PageText { format: 1, lines })
+}
+
+/// Earlier versions of a page, oldest first.
+fn snapshots(dir: &Path, page: u32) -> Vec<PathBuf> {
+    let prefix = format!("p{page:04}-");
+    let mut files: Vec<PathBuf> = fs::read_dir(dir.join("history/review")).into_iter().flatten().flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&prefix)))
+        .collect();
+    files.sort();
+    files
+}
+
+fn accepted_file(dir: &Path) -> PathBuf {
+    dir.join("review/accepted.json")
+}
+
+pub fn accepted(dir: &Path) -> Vec<String> {
+    fs::read(accepted_file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// Accept a spelling everywhere in this project, or take that back.
+pub fn set_accepted(dir: &Path, word: &str, on: bool) -> Result<()> {
+    let mut words = accepted(dir);
+    words.retain(|w| w != word);
+    if on && !word.is_empty() {
+        words.push(word.to_string());
+    }
+    fs::create_dir_all(dir.join("review")).map_err(text("cannot save"))?;
+    write_safely(&accepted_file(dir), &serde_json::to_vec_pretty(&words).map_err(text("cannot save"))?)
+}
+
+pub fn read(dir: &Path, page: u32) -> Result<Option<PageText>> {
+    load(dir, page)
+}
+
+pub fn view(dir: &Path, page: u32) -> Result<Option<View>> {
+    Ok(load(dir, page)?.map(|p| View { lines: p.lines, accepted: accepted(dir), can_undo: !snapshots(dir, page).is_empty() }))
+}
+
+fn plain(typed: &str) -> Vec<Word> {
+    crate::checks::tidy(typed).split_whitespace().map(|t| Word { t: t.to_string(), ..Word::default() }).collect()
+}
+
+fn apply(page: &mut PageText, edit: &Edit) -> Result<()> {
+    let gone = "that line is no longer there";
+    match edit {
+        Edit::Word { line, word, text } => {
+            let words = &mut page.lines.get_mut(*line).ok_or(gone)?.words;
+            if *word >= words.len() {
+                return Err(gone.into());
+            }
+            words.splice(*word..=*word, plain(text));
+            if words.is_empty() {
+                page.lines.remove(*line);
+            }
+        }
+        Edit::Line { line, text } => {
+            let held = page.lines.get_mut(*line).ok_or(gone)?;
+            let words = plain(text);
+            if words.is_empty() {
+                page.lines.remove(*line);
+            } else if words.iter().map(|w| &w.t).ne(held.words.iter().map(|w| &w.t)) {
+                held.words = words;
+            }
+        }
+        Edit::Add { after, text } => {
+            let below = page.lines.get(*after).ok_or(gone)?.rect;
+            let words = plain(text);
+            if !words.is_empty() {
+                let height = below[3] - below[1];
+                let role = page.lines[*after].role.clone();
+                page.lines.insert(after + 1, Line { rect: [below[0], below[3], below[2], below[3] + height], words, role, ..Line::default() });
+            }
+        }
+        Edit::Role { line, role } => {
+            if !ROLES.contains(&role.as_str()) {
+                return Err("unknown kind of line".into());
+            }
+            page.lines.get_mut(*line).ok_or(gone)?.role = role.clone();
+        }
+    }
+    Ok(())
+}
+
+pub fn edit(dir: &Path, page: u32, change: &Edit) -> Result<()> {
+    let held = load(dir, page)?.ok_or("this page has not been read yet")?;
+    let mut next = held.clone();
+    apply(&mut next, change)?;
+    replace_page(dir, page, held, next)
+}
+
+/// The spelling a doubt is about: the longest run of Tamil letters in the word.
+fn spelling(word: &str) -> &str {
+    crate::lexicon::tamil_runs(word).into_iter().fold("", |a, b| if b.chars().count() > a.chars().count() { b } else { a })
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Doubt {
+    pub word: String,
+    pub count: u32,
+    pub first_page: u32,
+    pub suggest: Vec<String>,
+}
+
+fn doubtful(line: &Line, word: &Word) -> bool {
+    word.level > 0 && !crate::layout::FURNITURE.contains(&line.role.as_str()) && !spelling(&word.t).is_empty()
+}
+
+/// Every doubtful spelling in the pages read so far, the most repeated first.
+pub fn doubts(dir: &Path, pages: u32) -> Result<Vec<Doubt>> {
+    let accepted = accepted(dir);
+    let mut found: std::collections::BTreeMap<String, Doubt> = Default::default();
+    for page in 1..=pages {
+        let Some(p) = load(dir, page)? else { continue };
+        for (line, word) in p.lines.iter().flat_map(|l| l.words.iter().map(move |w| (l, w))) {
+            let key = spelling(&word.t);
+            if !doubtful(line, word) || accepted.iter().any(|a| a == key) {
+                continue;
+            }
+            let d = found.entry(key.to_string()).or_insert_with(|| Doubt { word: key.to_string(), count: 0, first_page: page, suggest: Vec::new() });
+            d.count += 1;
+            for s in &word.suggest {
+                if !d.suggest.contains(s) {
+                    d.suggest.push(s.clone());
+                }
+            }
+        }
+    }
+    let mut list: Vec<Doubt> = found.into_values().collect();
+    list.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.word.cmp(&b.word)));
+    Ok(list)
+}
+
+/// Change a doubtful spelling wherever it is doubted. Each changed page can be undone on its own.
+pub fn replace_everywhere(dir: &Path, pages: u32, from: &str, to: &str) -> Result<u32> {
+    let to = crate::checks::tidy(to.trim());
+    if from.is_empty() || to.is_empty() || to.contains(char::is_whitespace) {
+        return Err("type one word to put in its place".into());
+    }
+    let mut changed = 0;
+    for page in 1..=pages {
+        let Some(held) = load(dir, page)? else { continue };
+        let mut next = held.clone();
+        for line in &mut next.lines {
+            for i in 0..line.words.len() {
+                if doubtful(line, &line.words[i]) && spelling(&line.words[i].t) == from {
+                    let t = line.words[i].t.replacen(from, &to, 1);
+                    line.words[i] = Word { t, ..Word::default() };
+                    changed += 1;
+                }
+            }
+        }
+        replace_page(dir, page, held, next)?;
+    }
+    Ok(changed)
+}
+
+/// Save a new version of a page, keeping the old one for Undo.
+fn replace_page(dir: &Path, page: u32, held: PageText, next: PageText) -> Result<()> {
+    if next == held {
+        return Ok(());
+    }
+    let folder = dir.join("history/review");
+    fs::create_dir_all(&folder).map_err(text("cannot save"))?;
+    let mut stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    // never older than one already there, even if the clock was turned back
+    if let Some(newest) = snapshots(dir, page).last() {
+        let last = newest.file_stem().and_then(|s| s.to_string_lossy().rsplit('-').next().and_then(|n| n.parse().ok()));
+        stamp = stamp.max(last.map_or(0, |n: u128| n + 1));
+    }
+    store(&folder.join(format!("p{page:04}-{stamp:015}.json")), &held)?;
+    store(&page_file(dir, page), &next)?;
+    let old = snapshots(dir, page);
+    for f in old.iter().take(old.len().saturating_sub(UNDO_KEPT)) {
+        let _ = fs::remove_file(f);
+    }
+    Ok(())
+}
+
+pub fn undo(dir: &Path, page: u32) -> Result<()> {
+    let last = snapshots(dir, page).pop().ok_or("there is nothing to undo on this page")?;
+    let bytes = fs::read(&last).map_err(text("cannot undo"))?;
+    let earlier: PageText = serde_json::from_slice(&bytes).map_err(text("cannot undo"))?;
+    store(&page_file(dir, page), &earlier)?;
+    fs::remove_file(last).map_err(text("cannot undo"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn corrections_can_be_undone_and_are_never_overwritten() {
+        let dir = std::env::temp_dir().join(format!("nool-review-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let line = |t: &str| Line { rect: [0.0, 0.0, 10.0, 10.0], words: plain(t), ..Line::default() };
+        create(&dir, 1, vec![line("அ ஆ"), line("இ")]).unwrap();
+        let first = load(&dir, 1).unwrap().unwrap();
+
+        edit(&dir, 1, &Edit::Word { line: 0, word: 1, text: "ஈ".into() }).unwrap();
+        edit(&dir, 1, &Edit::Line { line: 1, text: "".into() }).unwrap();
+        edit(&dir, 1, &Edit::Add { after: 0, text: "உ".into() }).unwrap();
+        assert_eq!(load(&dir, 1).unwrap().unwrap().lines.len(), 2);
+        assert!(edit(&dir, 1, &Edit::Word { line: 9, word: 0, text: "x".into() }).is_err());
+
+        // reading the page again must not replace the corrections
+        create(&dir, 1, vec![line("புதிது")]).unwrap();
+        assert_eq!(load(&dir, 1).unwrap().unwrap().lines[0].words[1].t, "ஈ");
+
+        // a damaged page comes back from the last good version
+        fs::write(page_file(&dir, 1), "{").unwrap();
+        assert!(load(&dir, 1).unwrap().is_some());
+
+        for _ in 0..3 {
+            undo(&dir, 1).unwrap();
+        }
+        assert_eq!(load(&dir, 1).unwrap().unwrap(), first);
+        assert!(undo(&dir, 1).is_err());
+
+        // the same doubtful word on two pages is settled in one go, and each page can be undone
+        let doubted = |t: &str| Line { words: vec![Word { t: t.into(), level: 2, ..Word::default() }], ..Line::default() };
+        create(&dir, 2, vec![doubted("பிழை,"), doubted("பிழை")]).unwrap();
+        create(&dir, 3, vec![doubted("(பிழை)"), Line { role: "header".into(), ..doubted("பிழை") }]).unwrap();
+        assert_eq!(doubts(&dir, 3).unwrap()[0].count, 3);
+        assert_eq!(replace_everywhere(&dir, 3, "பிழை", "சரி").unwrap(), 3);
+        assert_eq!(load(&dir, 2).unwrap().unwrap().lines[0].words[0].t, "சரி,");
+        assert!(doubts(&dir, 3).unwrap().is_empty());
+        undo(&dir, 3).unwrap();
+        assert_eq!(doubts(&dir, 3).unwrap()[0].count, 1);
+
+        set_accepted(&dir, "ஈ", true).unwrap();
+        assert_eq!(view(&dir, 1).unwrap().unwrap().accepted, ["ஈ"]);
+        set_accepted(&dir, "ஈ", false).unwrap();
+        assert!(accepted(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}
