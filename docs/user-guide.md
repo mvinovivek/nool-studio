@@ -11,6 +11,7 @@ Your computer's light or dark setting decides how the app looks.
 | **New project** | Start on a new book |
 | **Open a project folder** | Open a book whose folder you moved or copied |
 | **Restore from a backup** | Get a book back from a backup zip |
+| **Credits** | Whose dictionaries and tools the app uses |
 
 Books you have opened are listed beside these, with how far each has got. Press one to carry on.
 If a folder has been moved or deleted, the list says so and offers to remove the entry. No files are touched.

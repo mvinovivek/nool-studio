@@ -35,7 +35,8 @@ Windows file dialogs cannot be driven this way; call the command behind them
 (`window.__TAURI_INTERNALS__.invoke`) and try the dialogs by hand.
 
 ## Before giving the installer to anyone
-- [ ] Word list licences settled, or the lists removed (see `plan.md`).
+- [ ] Any new word source checked, then credited in `credits.md` and `Credits.svelte`.
+- [ ] Read Microsoft's redistribution terms for the shipped DLLs.
 - [ ] One real run with a Sarvam key, including saving the key.
 - [ ] Install on a PC without development tools; read, check, export, back up, restore.
 - [ ] Try every file dialog by hand.

@@ -22,7 +22,7 @@ The web view holds no files and never names a folder for page work: Rust keeps t
 `checks.rs`, `lexicon.rs`, `layout.rs` and the paragraph rules in `export.rs` are ports from `murugavel-ocr`.
 
 ## Screens (`app/src`)
-`App.svelte` switches between `Home`, `NewProject`, `ProjectView`, `Viewer` and `Doubts`.
+`App.svelte` switches between `Home`, `NewProject`, `ProjectView`, `Viewer`, `Doubts` and `Credits`.
 `ReviewText` is the text pane, `ReadBar` the reading offer and progress, `ExportBox` and `KeyForm` the cards on the
 project screen, `Meter` a progress bar. `reading.svelte.js` keeps an OCR run alive across screens.
 The look is described in `design.md`.

@@ -111,8 +111,10 @@ One book, clean scans. Phone photos need their own test (straighten, crop, even 
 | Part | Licence | State |
 |---|---|---|
 | ThamizhiMorph | Apache-2.0 | fine, include the notice |
-| Neechalkaran Tamil-corpus | mixed; README lists CC BY-NC and "unlicenced" sources | the dictionary CSVs have no stated licence: ask the author |
-| Kaniyam word list | no licence file seen | ask, or ship without it (works, more flags) |
+| Kaniyam word list (all_tamil_words) | "Public Domain" in its README | used, credited. An earlier note here said no licence was seen; that was wrong |
+| Sorkuvai words | CC BY-SA 4.0 (sorkuvai.tn.gov.in/disclaimer) | used, credited; the shipped word list takes the same licence |
+| Winslow 1862 | book out of copyright; the digital copy states no terms | used, credited |
+| The other dictionary files in Neechalkaran's Tamil-corpus | McAlpin CC BY-NC-ND; TVA needs permission; others none found | **not used** since 2026-12-22 |
 | Tesseract, tam data | Apache-2.0 | fine |
 | PaddleOCR and PP-OCRv5 models | Apache-2.0 (check the model cards) | fine |
 | Typst | Apache-2.0 | fine, licence shipped beside it |

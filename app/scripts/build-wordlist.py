@@ -1,6 +1,7 @@
 """Word list and morphology models for the checks, taken from a murugavel-ocr checkout.
 usage (from app/): python scripts/build-wordlist.py <murugavel-ocr>
-The Kaniyam list and the dictionary files have no stated licence: settle that before giving the app to others."""
+Sources and credits: docs/credits.md. Only these go in: the Kaniyam word frequencies (public domain),
+Winslow's dictionary and the Sorkuvai words. Do not add a dictionary without checking its terms and crediting it."""
 import collections, gzip, pathlib, re, shutil, sys, unicodedata
 
 old = pathlib.Path(sys.argv[1])
@@ -15,7 +16,10 @@ for f in (old / "data/words_and_frequency").iterdir():
         if n.isdigit() and TAMIL.fullmatch(norm(w)):
             freq[norm(w)] += int(n)
 dictionary = set()
-for f in (old / "tools/neech").glob("*.csv"):
+kept = sorted(f for f in (old / "tools/neech").glob("*.csv") if f.name.lower().startswith(("winslow", "sorkuvai")))
+if not any("winslow" in f.name.lower() for f in kept) or len(kept) < 2:
+    sys.exit("Winslow and Sorkuvai files not found in tools/neech")
+for f in kept:
     for line in f.open(encoding="utf-8", errors="ignore"):
         dictionary.update(TAMIL.findall(norm(line)))
 words = sorted(dictionary | {w for w, n in freq.items() if n >= 5})

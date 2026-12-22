@@ -6,6 +6,7 @@
   import BookOpenText from 'phosphor-svelte/lib/BookOpenText'
   import ClockCounterClockwise from 'phosphor-svelte/lib/ClockCounterClockwise'
   import CircleNotch from 'phosphor-svelte/lib/CircleNotch'
+  import Heart from 'phosphor-svelte/lib/Heart'
   import FolderOpen from 'phosphor-svelte/lib/FolderOpen'
   import Plant from 'phosphor-svelte/lib/Plant'
   import Trash from 'phosphor-svelte/lib/Trash'
@@ -13,7 +14,7 @@
   import Meter from './Meter.svelte'
   import { move } from './motion.js'
 
-  let { onnew, onopened } = $props()
+  let { onnew, onopened, oncredits } = $props()
 
   let recent = $state(null)
   let busy = $state(false)
@@ -77,6 +78,7 @@
       </button>
       <button class="big" onclick={browse} disabled={busy}><FolderOpen /><span>திட்டத்தைத் திற <small>Open a project folder</small></span></button>
       <button class="quiet" onclick={restore} disabled={busy}><ClockCounterClockwise /><span>காப்புப்பிரதியிலிருந்து மீட்டெடு <small>Restore from a backup</small></span></button>
+      <button class="quiet" onclick={oncredits}><Heart /><span>நன்றி <small>Credits</small></span></button>
     </div>
     {#if busy}<p class="notice good" role="status"><CircleNotch class="spin" /><span>திறக்கப்படுகிறது… <small>Opening</small></span></p>{/if}
     {#if error}<p class="error" role="alert"><Warning />{error}</p>{/if}
