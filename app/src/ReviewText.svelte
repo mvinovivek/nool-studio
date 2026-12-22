@@ -13,6 +13,7 @@
   import Warning from 'phosphor-svelte/lib/Warning'
   import X from 'phosphor-svelte/lib/X'
   import { reveal, smooth } from './motion.js'
+  import TamilInput from './TamilInput.svelte'
 
   let { page, view, onview, onselect, busy = $bindable(false) } = $props()
 
@@ -119,8 +120,6 @@
     else return
     e.preventDefault()
   }
-
-  const focus = (node) => node.focus()
 </script>
 
 <svelte:window onkeydown={key} />
@@ -143,7 +142,7 @@
               <button class="word l{w.level}" class:current={open?.line === line && open?.word === word} onclick={() => choose(line, word)}>{w.t}</button>{' '}
             {:else}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keyboard users edit the line) -->
-              <span onclick={() => choose(line, word)}>{w.t}</span>{' '}
+              <span class="plain" title="Click to correct" onclick={() => choose(line, word)}>{w.t}</span>{' '}
             {/if}
           {/each}
           <button class="pen quiet icon" onclick={() => editLine(line)} aria-label="Edit this line" title="Edit this line"><PencilSimple /></button>
@@ -162,7 +161,7 @@
             {/if}
           </div>
           <form class="row" onsubmit={(e) => { e.preventDefault(); decide(typed) }}>
-            <input type="text" bind:value={typed} aria-label="Correct word" use:focus />
+            <TamilInput bind:value={typed} label="Correct word" focus />
             <button>திருத்து · Change</button>
             <button type="button" class="quiet" onclick={() => (open = null)}><X />மூடு · Close</button>
           </form>
@@ -198,7 +197,7 @@
 
 {#snippet lineForm()}
   <form class="row line" onsubmit={saveLine}>
-    <input type="text" bind:value={draft} aria-label={editing.add ? 'New line' : 'Line text'} use:focus />
+    <TamilInput bind:value={draft} label={editing.add ? 'New line' : 'Line text'} focus />
     <button class="primary">சேமி · Save</button>
     <button type="button" onclick={() => (editing = null)}>ரத்து · Cancel</button>
     {#if !editing.add}<small>Saving an empty line removes it.</small>{/if}
@@ -212,6 +211,8 @@
   ol > li { position: relative; border-radius: var(--r-sm); padding: 0.1rem 2.5rem 0.1rem 0.4rem; transition: background-color 0.35s var(--ease); scroll-margin-block: 6rem; }
   ol > li:hover { background: color-mix(in srgb, var(--tint) 55%, transparent); }
   p { margin: 0.25rem 0; line-height: 2.15; font-size: 1.05rem; }
+  .plain { border-radius: 6px; cursor: text; }
+  .plain:hover { background: var(--tint); box-shadow: 0 0 0 1px var(--line); }
   .word { display: inline; min-height: 0; padding: 0.05rem 0.25rem; border: 0; border-bottom: 3px solid; border-radius: 6px 6px 3px 3px; font-weight: 500; }
   .word.l1, .word.l1:hover:not(:disabled) { background: var(--doubt1); border-color: var(--doubt1-line); }
   .word.l2, .word.l2:hover:not(:disabled) { background: var(--doubt2); border-color: var(--doubt2-line); }
@@ -228,8 +229,8 @@
   .kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; margin: 0.4rem 0; }
   .decide ul { margin: 0 0 0.6rem; padding-left: 1.1rem; font-size: 0.82rem; color: var(--muted); }
   .row { margin: 0.4rem 0; }
-  input { flex: 1; min-width: 8rem; }
-  .line input { flex-basis: 100%; }
+  form.row { align-items: flex-start; }
+  .line :global(.typing) { flex-basis: 100%; }
   .line small { flex-basis: 100%; }
   .add { font-size: 0.85rem; border-style: dashed; margin-bottom: 0.4rem; }
   summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; margin-top: 1.2rem; font-weight: 600; font-size: 0.9rem; list-style: none; }

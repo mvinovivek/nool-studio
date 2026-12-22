@@ -145,7 +145,7 @@ pub struct Lexicon {
     pub approved: HashSet<String>,
 }
 
-fn unzip(path: &Path) -> Result<String, String> {
+pub(crate) fn unzip(path: &Path) -> Result<String, String> {
     let mut text = String::new();
     flate2::read::GzDecoder::new(std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?)
         .read_to_string(&mut text)

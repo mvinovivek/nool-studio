@@ -9,6 +9,7 @@
   import CircleNotch from 'phosphor-svelte/lib/CircleNotch'
   import Warning from 'phosphor-svelte/lib/Warning'
   import { move, reveal } from './motion.js'
+  import TamilInput from './TamilInput.svelte'
 
   let { onback } = $props()
   let list = $state(null)
@@ -64,7 +65,7 @@
               </div>
               <form class="row" onsubmit={(e) => { e.preventDefault(); ask(d, typed[d.word]) }}>
                 {#each d.suggest as s (s)}<button type="button" onclick={() => ask(d, s)}><ArrowRight />{s}</button>{/each}
-                <input type="text" bind:value={typed[d.word]} aria-label="Correct spelling of {d.word}" placeholder={d.word} />
+                <TamilInput bind:value={() => typed[d.word] ?? '', (v) => (typed[d.word] = v)} label="Correct spelling of {d.word}" placeholder={d.word} />
                 <button>எங்கும் மாற்று · Change all</button>
               </form>
               {#if asking?.word === d.word}
@@ -89,6 +90,5 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
   strong { font-size: 1.2rem; }
   form { margin-top: 0.8rem; }
-  form input { flex: 1; min-width: 8rem; }
   .plate .notice { margin-top: 0.8rem; }
 </style>

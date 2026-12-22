@@ -54,6 +54,21 @@ before pressing **Read them**; the choice is remembered. It affects only pages n
 | **Tesseract** | Nearly as few words as Both, on its own |
 | **PaddleOCR** | Fastest |
 
+## Typing in Tamil
+Every box for correcting text types Tamil from English letters, by sound: `amma` gives அம்மா, `nandri` நன்றி,
+`thamizh` தமிழ். Press **Space** or **Enter** and the likeliest word is taken; other spellings are on buttons below.
+**Backspace** straight after gives exactly what you typed. The **அ / A** button (Ctrl+Space) switches between
+Tamil and English. Where two spellings are both common (`muruga`: முருக or முருகா), type `aa` for the long
+vowel or pick the button. A Tamil keyboard set up in Windows works as usual.
+
+| Sound | Type |
+|---|---|
+| long vowels | `aa ee oo`, or `A I U E O` |
+| ண ள ற | `N L R` (usually not needed) |
+| ழ ஞ ஷ ஸ | `zh` `ny` `sh` `S` |
+
+To correct any word, marked or not, click it. The pencil at the end of a line edits the whole line.
+
 ## Check a part
 The scanned page is on the left and its text on the right. The green box on the page shows the line you are on.
 

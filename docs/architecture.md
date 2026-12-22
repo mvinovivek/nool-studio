@@ -10,6 +10,7 @@ The web view holds no files and never names a folder for page work: Rust keeps t
 | `project.rs` | The project folder: create, open, save, page pictures, backup, restore |
 | `ocr.rs` | A run over a range of pages: plan the cost, read, check, store |
 | `paddle.rs` | PP-OCRv5 Tamil detection and recognition through ONNX Runtime |
+| `typing.rs` | For typing by sound: words that sound alike, ranked by the word list (letters: `translit.js`) |
 | `tesseract.rs` | Runs the shipped `tesseract.exe` on a page and gathers its words into lines |
 | `sarvam.rs` | Sarvam Document AI |
 | `source.rs` | The person's own text: read `.docx`/`.txt`, cut into pages, find each scanned page in it |

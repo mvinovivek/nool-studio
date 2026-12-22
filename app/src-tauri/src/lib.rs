@@ -10,6 +10,7 @@ mod review;
 mod sarvam;
 mod source;
 mod tesseract;
+mod typing;
 
 use pdfium_render::prelude::Pdfium;
 use project::Project;
@@ -261,6 +262,25 @@ struct Ocr {
     stop: Arc<AtomicBool>,
 }
 
+/// The words for typing by sound, loaded when a box is first used.
+struct Typing {
+    resources: PathBuf,
+    index: Arc<std::sync::OnceLock<typing::Index>>,
+}
+
+#[tauri::command]
+async fn tamil_words(state: State<'_, Typing>, word: String) -> Result<Vec<String>> {
+    let (resources, index) = (state.resources.clone(), state.index.clone());
+    blocking(move || {
+        if index.get().is_none() {
+            let loaded = typing::Index::load(&resources)?;
+            let _ = index.set(loaded);
+        }
+        Ok(index.get().map(|i| i.like(&word)).unwrap_or_default())
+    })
+    .await
+}
+
 /// The Sarvam key lives in Windows' own password store, never in a project folder or backup.
 fn key_entry() -> Result<keyring::Entry> {
     keyring::Entry::new("nool-studio", "sarvam").map_err(|e| e.to_string())
@@ -372,12 +392,13 @@ pub fn run() {
             let dll = app.path().resolve("pdfium.dll", BaseDirectory::Resource)?;
             app.manage(Pdf(Arc::new(Mutex::new(Pdfium::new(Pdfium::bind_to_library(dll)?)))));
             let resources = app.path().resource_dir()?;
+            app.manage(Typing { resources: resources.clone(), index: Arc::default() });
             app.manage(Ocr { engines: Arc::new(Mutex::new(ocr::Engines::new(resources))), stop: Arc::default() });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             default_location, recent_projects, forget_project, create_project, open_project,
-            page_image, set_current_page, set_checked, set_part_size, back_up, show_folder,
+            page_image, tamil_words, set_current_page, set_checked, set_part_size, back_up, show_folder,
             has_key, save_key, ocr_plan, ocr_run, ocr_stop, page_text, edit_text, undo_text, accept_word, export_book,
             restore_backup, list_doubts, settle_word
         ])
