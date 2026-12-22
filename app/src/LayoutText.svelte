@@ -8,6 +8,7 @@
   import TextIndent from 'phosphor-svelte/lib/TextIndent'
   import TextOutdent from 'phosphor-svelte/lib/TextOutdent'
   import Trash from 'phosphor-svelte/lib/Trash'
+  import MagicWand from 'phosphor-svelte/lib/MagicWand'
   import Rows from 'phosphor-svelte/lib/Rows'
   import { roles, roleName } from './roles.js'
   import { settings, set, t } from './settings.svelte.js'
@@ -51,6 +52,8 @@
 
   const group = (keep, size = 0) => send('edit_text', { edit: { kind: 'group', lines: picked, keep, size } })
 
+  const find = () => send('edit_text', { edit: { kind: 'find', lines: picked } })
+
   async function move(up) {
     const line = one
     if (await send('edit_text', { edit: { kind: 'move', line, up } })) chosen = [line + (up ? -1 : 1)]
@@ -68,6 +71,7 @@
   </select>
   <span class="makes">
     <button class="primary" disabled={!picked.length} onclick={() => group(true)} title={t('தேர்ந்த வரிகள் ஒரு பாடல்; வரி முடிவுகள் அப்படியே', 'The chosen lines become one stanza and keep their line endings')}><Rows />{t('பாடல்', 'Stanza')}</button>
+    <button disabled={picked.length < 2} onclick={find} title={t('பாடல் எண்கள், இடைவெளிகள் பார்த்துப் பிரிக்கும்', 'Split at the verse numbers or wider gaps on the page')}><MagicWand />{t('பாடல்களைக் கண்டுபிடி', 'Find stanzas')}</button>
     <span class="split">
       <button disabled={picked.length <= settings.stanza} onclick={() => group(true, settings.stanza)} title={t('தேர்ந்த வரிகளைப் பல பாடல்களாகப் பிரி', 'Cut the chosen lines into stanzas of this many')}><Rows />{t('பிரி: ஒவ்வொரு', 'Split every')}</button>
       <select aria-label={t('ஒரு பாடலின் அடிகள்', 'Lines in each stanza')} value={settings.stanza} onchange={(e) => set('stanza', Number(e.currentTarget.value))}>

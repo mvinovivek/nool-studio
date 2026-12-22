@@ -45,6 +45,8 @@ pub enum Edit {
     /// Make the chosen lines stanzas that keep their line endings (of `size` lines each, 0 for one stanza),
     /// or one paragraph that flows.
     Group { lines: Vec<usize>, keep: bool, size: usize },
+    /// Cut the chosen lines into stanzas where the page shows it: after a verse number, or else at wider gaps.
+    Find { lines: Vec<usize> },
     /// Take lines out.
     Remove { lines: Vec<usize> },
 }
@@ -132,6 +134,67 @@ fn plain(typed: &str) -> Vec<Word> {
     crate::checks::tidy(typed).split_whitespace().map(|t| Word { t: t.to_string(), ..Word::default() }).collect()
 }
 
+/// The chosen lines that belong to the book's text, in order, and the line after the last chosen one.
+fn body(page: &PageText, lines: &[usize]) -> Option<(Vec<usize>, usize)> {
+    let mut at = lines.to_vec();
+    at.sort_unstable();
+    at.dedup();
+    let after = at.last().map_or(0, |&l| l + 1);
+    if after > page.lines.len() {
+        return None;
+    }
+    at.retain(|&l| !crate::layout::FURNITURE.contains(&page.lines[l].role.as_str()) && page.lines[l].role != "footnote");
+    Some((at, after))
+}
+
+fn arrange(page: &mut PageText, at: &[usize], after: usize, keep: bool, starts: &[bool]) {
+    for (&l, &start) in at.iter().zip(starts) {
+        let line = &mut page.lines[l];
+        line.cont = false;
+        line.para = Some(start);
+        if !keep {
+            line.role = "prose".into();
+        } else if line.role != "quote" {
+            line.role = "verse".into();
+            line.indent = line.indent.max(2);
+        }
+    }
+    // what follows does not slip into the last group
+    if let Some(next) = page.lines.get_mut(after).filter(|_| !at.is_empty()) {
+        next.para = Some(true);
+        next.cont = false;
+    }
+}
+
+/// A verse number closing a line: "... (௩)", "... (க)", "... 12", or the number alone.
+static VERSE_NUMBER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"(\([0-9\u{b80}-\u{bff}]{1,4}\)|(^|\s)[0-9]{1,4})\s*\.?$").expect("pattern")
+});
+
+/// Where stanzas begin among the lines `at`. Verse numbers decide when there are any. Otherwise a line that
+/// sits clearly further from the one above than lines usually do begins a stanza. None if neither shows.
+fn find_stanzas(lines: &[Line], at: &[usize], after: usize) -> Option<Vec<bool>> {
+    let numbered = |l: &Line| VERSE_NUMBER.is_match(&l.words.iter().map(|w| w.t.as_str()).collect::<Vec<_>>().join(" "));
+    // a number may sit on a line of its own, set aside as not being text
+    let ends: Vec<bool> = at.iter().enumerate()
+        .map(|(n, &l)| {
+            let next = at.get(n + 1).copied().unwrap_or(after);
+            numbered(&lines[l]) || lines[l + 1..next].iter().any(numbered)
+        })
+        .collect();
+    if ends.contains(&true) {
+        return Some((0..at.len()).map(|n| n == 0 || ends[n - 1]).collect());
+    }
+    let middle = |l: usize| (lines[l].rect[1] + lines[l].rect[3]) / 2.0;
+    let apart: Vec<f32> = at.windows(2).map(|w| middle(w[1]) - middle(w[0])).collect();
+    let mut sorted = apart.clone();
+    sorted.sort_by(f32::total_cmp);
+    // the usual distance inside a stanza: short stanzas make wide gaps common, so look low
+    let usual = *sorted.get(sorted.len() / 4)?;
+    let starts: Vec<bool> = std::iter::once(true).chain(apart.iter().map(|&d| usual > 0.0 && d > usual * 1.35)).collect();
+    starts[1..].contains(&true).then_some(starts)
+}
+
 fn apply(page: &mut PageText, edit: &Edit) -> Result<()> {
     let gone = "that line is no longer there";
     match edit {
@@ -189,30 +252,15 @@ fn apply(page: &mut PageText, edit: &Edit) -> Result<()> {
             }
         }
         Edit::Group { lines, keep, size } => {
-            let mut at: Vec<usize> = lines.clone();
-            at.sort_unstable();
-            at.dedup();
-            if at.last().is_some_and(|&l| l >= page.lines.len()) {
-                return Err(gone.into());
-            }
-            let after = at.last().map(|&l| l + 1);
-            at.retain(|&l| !crate::layout::FURNITURE.contains(&page.lines[l].role.as_str()) && page.lines[l].role != "footnote");
-            for (n, &l) in at.iter().enumerate() {
-                let line = &mut page.lines[l];
-                line.cont = false;
-                line.para = Some(n == 0 || (*keep && *size > 0 && n % size == 0));
-                if !*keep {
-                    line.role = "prose".into();
-                } else if line.role != "quote" {
-                    line.role = "verse".into();
-                    line.indent = line.indent.max(2);
-                }
-            }
-            // what follows does not slip into the last group
-            if let Some(next) = after.and_then(|l| page.lines.get_mut(l)) {
-                next.para = Some(true);
-                next.cont = false;
-            }
+            let (at, after) = body(page, lines).ok_or(gone)?;
+            let starts = (0..at.len()).map(|n| n == 0 || (*keep && *size > 0 && n % size == 0)).collect::<Vec<_>>();
+            arrange(page, &at, after, *keep, &starts);
+        }
+        Edit::Find { lines } => {
+            let (at, after) = body(page, lines).ok_or(gone)?;
+            let starts = find_stanzas(&page.lines, &at, after)
+                .ok_or("No verse numbers or wider gaps in these lines. Select one verse at a time and press Stanza.")?;
+            arrange(page, &at, after, true, &starts);
         }
         Edit::Move { line, up } => {
             let other = if *up { line.checked_sub(1) } else { line.checked_add(1) };
@@ -341,6 +389,39 @@ pub fn undo(dir: &Path, page: u32) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stanzas_are_found_by_gaps_and_numbers() {
+        use super::*;
+        let page = |rows: &[(f32, &str)]| -> Vec<Line> {
+            rows.iter().map(|&(y, t)| Line { rect: [0.0, y, 100.0, y + 60.0], words: plain(t), ..Line::default() }).collect()
+        };
+        let all = |lines: &[Line]| (0..lines.len()).collect::<Vec<_>>();
+        // a three-line verse, then a four-line one, told apart by the gap alone
+        let gaps = page(&[(0.0, "அ"), (80.0, "ஆ"), (162.0, "இ"), (300.0, "ஈ"), (378.0, "உ"), (460.0, "ஊ"), (541.0, "எ")]);
+        assert_eq!(find_stanzas(&gaps, &all(&gaps), 7), Some(vec![true, false, false, true, false, false, false]));
+        // verse numbers outrank gaps, however the lines are spaced
+        let numbers = page(&[(0.0, "அ"), (140.0, "ஆ (க)"), (220.0, "இ"), (360.0, "ஈ"), (440.0, "உ 12")]);
+        assert_eq!(find_stanzas(&numbers, &all(&numbers), 5), Some(vec![true, false, true, false, false]));
+        let even = page(&[(0.0, "அ"), (80.0, "ஆ"), (160.0, "இ")]);
+        assert_eq!(find_stanzas(&even, &all(&even), 3), None);
+    }
+
+    /// NOOL_PAGES=<a project's review folder> NOOL_FROM, NOOL_TO: say what would be found, changing nothing.
+    #[test]
+    #[ignore]
+    fn find_in_pages() {
+        use super::*;
+        let (from, to): (usize, usize) = (std::env::var("NOOL_FROM").unwrap().parse().unwrap(), std::env::var("NOOL_TO").unwrap().parse().unwrap());
+        let file = std::env::var("NOOL_PAGES").unwrap();
+        let page: PageText = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        let (at, after) = body(&page, &(from..=to).collect::<Vec<_>>()).unwrap();
+        let found = find_stanzas(&page.lines, &at, after);
+        println!("{} lines", at.len());
+        for (n, &l) in at.iter().enumerate() {
+            let gap = if found.as_ref().is_some_and(|f| f[n]) { "\n" } else { "" };
+            println!("{gap}{}", page.lines[l].words.iter().map(|w| w.t.as_str()).collect::<Vec<_>>().join(" "));
+        }
+    }
     use super::*;
 
     #[test]

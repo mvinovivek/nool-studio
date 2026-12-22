@@ -100,7 +100,10 @@ Lines of a **Paragraph** run together in the finished book. Lines of a **Stanza*
 with a gap before the next stanza.
 
 - **One stanza, any length:** click its first line, Shift+click its last, press **Stanza**.
-- **Many at once:** select a run of lines, choose a number beside **Split every** (4 for Naaladiyar, 3 for
+- **Find stanzas:** select all the verse lines and press it. It splits after verse numbers such as (க) or 12;
+  where there are none, at the wider gaps on the page. Verses of different lengths come out each at its own.
+  Check the boxes afterwards; Ctrl+Z undoes it.
+- **Equal lengths:** select a run of lines, choose a number beside **Split every** (4 for Naaladiyar, 3 for
   three-line verses) and press it. Choose a different number for the next chapter.
 
 ## Settings
