@@ -9,6 +9,10 @@ A Windows desktop app (Rust + Tauri) to proofread and typeset scanned Tamil book
 
 **Do not give the installer to others yet:** it contains word lists with no stated licence.
 
+## Licence
+The code in this repository is under the Apache License 2.0 (`LICENSE`). What the build downloads or generates
+(OCR models, fonts, PDFium, Typst, word lists and so on) keeps its own terms; see the licence table in `docs/plan.md`.
+
 ## Documents
 | File | For |
 |---|---|
