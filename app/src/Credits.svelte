@@ -13,6 +13,7 @@
   const tools = [
     ['ThamizhiMorph', 'K. Sarveswaran and colleagues. Recognises inflected words.', 'Apache-2.0'],
     ['PaddleOCR, PP-OCRv5 Tamil', 'Reads the pages on this computer.', 'Apache-2.0'],
+    ['Tesseract, with Leptonica', 'Reads the pages on this computer.', 'Apache-2.0 and BSD-2; other libraries under their own'],
     ['Typst', 'Makes the PDF.', 'Apache-2.0'],
     ['PDFium, ONNX Runtime, DirectML', 'Show the pages and run the reading.', 'Their own licences'],
     ['Noto Tamil, Plus Jakarta Sans', 'The letters.', 'OFL-1.1'],

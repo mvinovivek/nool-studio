@@ -9,6 +9,7 @@ mod project;
 mod review;
 mod sarvam;
 mod source;
+mod tesseract;
 
 use pdfium_render::prelude::Pdfium;
 use project::Project;
@@ -299,6 +300,7 @@ async fn ocr_run(
     state: State<'_, Ocr>,
     first: u32,
     last: u32,
+    reader: Option<ocr::Reader>,
 ) -> Result<u32> {
     let (dir, project) = open_dir(&current)?;
     let (pdfium, engines, stop) = (pdf.0.clone(), state.engines.clone(), state.stop.clone());
@@ -307,7 +309,7 @@ async fn ocr_run(
         let mut engines = engines.try_lock().map_err(|_| "pages are already being read")?;
         stop.store(false, Ordering::Relaxed);
         let sarvam = saved_key().map(|k| sarvam::Sarvam::new(k, sarvam::BASE, Duration::from_secs(3))).transpose()?;
-        ocr::run(&pdfium, &mut engines, sarvam.as_ref(), &dir, project.pages, first, last, &stop, |p| {
+        ocr::run(&pdfium, &mut engines, sarvam.as_ref(), &dir, project.pages, first, last, reader.unwrap_or_default(), &stop, |p| {
             let _ = app.emit("ocr-progress", p);
         })
     })

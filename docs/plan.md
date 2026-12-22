@@ -107,6 +107,21 @@ Share of 2,840 reviewed words read, in order. Compare down a column, not across:
 Leave PaddleOCR's image alone. Shrinking Tesseract's copy may help; its effect on flags is not measured.
 One book, clean scans. Phone photos need their own test (straighten, crop, even lighting). Sarvam not tried.
 
+### 6. Choice of on-computer reader, on three books (2026-12-22)
+20 pages of each, Sarvam as base, the app's own checks and word list; 600 planted errors per cell, no approved words.
+Words flagged / planted errors caught.
+
+| Book | PaddleOCR | Tesseract | Both |
+|---|---|---|---|
+| Murugavel Panniru Thirumurai vol. 4 | 5.7% / 81% | 3.3% / 75% | 2.0% / 80% |
+| Arunagirinathar Adichuvattil (1981, slanted type) | 15.0% / 68% | 9.7% / 70% | 7.6% / 66% |
+| Pazhani Thiruvayiram (1915) | 56.7% / 92% | 37.6% / 90% | 33.8% / 90% |
+
+Both is the default. Cleaning up the page image did not help PaddleOCR on the second book.
+Gemini Flash (not in the app) agreed with Sarvam on 81% of words on the 1915 book, PaddleOCR on 20%; kept out
+because Sarvam is to be the only cloud reader. No pure-Rust reader with its own Tamil model was found.
+The two new books are not in this repository: no licence is stated for them.
+
 ## Licences
 | Part | Licence | State |
 |---|---|---|

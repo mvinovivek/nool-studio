@@ -259,8 +259,10 @@ fn text_of(line: &Line) -> String {
     line.words.iter().map(|w| w.t.as_str()).collect::<Vec<_>>().join(" ")
 }
 
-/// One page: PaddleOCR's lines and Sarvam's Markdown in, lines of Sarvam words with flags out.
-pub fn check_page(lex: &Lexicon, seen: &[Seen], markdown: &str) -> Vec<Line> {
+/// One page: an on-computer reader's lines and Sarvam's Markdown in, lines of Sarvam words with flags out.
+/// `third` is the other reader's lines when both are used, otherwise empty. A word either of them reads as
+/// Sarvam did is not doubted for disagreeing; a word both read the same way against Sarvam is.
+pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str) -> Vec<Line> {
     let printed = merge_lines(seen);
     let tokens = sarvam_words(markdown);
     let cores: Vec<Vec<char>> = tokens.iter().map(|t| chars(&core(t))).collect();
@@ -322,6 +324,7 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], markdown: &str) -> Vec<Line> {
     // (word, what PaddleOCR read there, whether they agree)
     let mut lines: Vec<Line> = Vec::new();
     let mut second: Vec<(String, bool)> = Vec::new();
+    let mut other_two: Vec<(String, bool)> = Vec::new(); // the same for the third reading
     for (k, printed) in printed.iter().enumerate() {
         let words: Vec<Word> = match &chosen[k] {
             None => {
@@ -330,12 +333,23 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], markdown: &str) -> Vec<Line> {
                     flag(&mut words[0], 3, "only the second reader saw this line", None);
                 }
                 second.extend(words.iter().map(|_| (String::new(), false)));
+                other_two.extend(words.iter().map(|_| (String::new(), false)));
                 words
             }
             Some(pieces) => {
                 let texts: Vec<String> = pieces.iter().map(as_text).collect();
                 let other: String = printed.words.iter().map(|w| core(w)).collect();
                 second.extend(align(&texts, &other));
+                let mut level: Vec<&Seen> = third.iter()
+                    .filter(|l| (printed.rect[1]..=printed.rect[3]).contains(&((l.rect[1] + l.rect[3]) / 2.0)))
+                    .collect();
+                level.sort_by(|a, b| a.rect[0].total_cmp(&b.rect[0]));
+                let beside: String = level.iter().map(|l| core(&tidy(&l.t))).collect();
+                if beside.is_empty() {
+                    other_two.extend(texts.iter().map(|_| (String::new(), false)));
+                } else {
+                    other_two.extend(align(&texts, &beside));
+                }
                 texts.into_iter().map(|t| Word { t, ..Word::default() }).collect()
             }
         };
@@ -348,6 +362,7 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], markdown: &str) -> Vec<Line> {
         let bottom = lines.iter().map(|l| l.rect[3]).fold(100.0, f32::max);
         let (left, right) = lines.first().map_or((0.0, 100.0), |l| (l.rect[0], l.rect[2]));
         second.extend(words.iter().map(|_| (String::new(), false)));
+        other_two.extend(words.iter().map(|_| (String::new(), false)));
         lines.push(Line { rect: [left, bottom, right, bottom + 40.0], words, ..Line::default() });
     }
 
@@ -356,6 +371,7 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], markdown: &str) -> Vec<Line> {
     for line in &mut lines {
         for word in &mut line.words {
             let (alt, agree) = &second[at];
+            let (alt_two, confirmed) = &other_two[at];
             let next = texts.get(at + 1).map(String::as_str).unwrap_or("");
             at += 1;
             let s = longest(&word.t).to_string();
@@ -371,7 +387,10 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], markdown: &str) -> Vec<Line> {
             }
             let ok = tamil_runs(&word.t).iter().all(|t| lex.valid(t));
             // a lone dissent is only worth a look if it is a real word
-            if !a.is_empty() && !agree && a != s && !core(&word.t).is_empty() {
+            if !a.is_empty() && !agree && !confirmed && a != s && !core(&word.t).is_empty() {
+                if longest(alt_two) == a {
+                    flag(word, 3, "both readers on this computer read it differently from Sarvam", Some(&a));
+                }
                 let near = difflib::ratio(&chars(&s), &chars(&a)) >= 0.5;
                 if near && lex.known(&a) && !ok {
                     flag(word, 3, "the two readers differ; only the second is a known word", Some(&a));
@@ -451,7 +470,13 @@ mod tests {
             let value: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
             let seen: Vec<Seen> = serde_json::from_value(value["lines"].clone()).unwrap();
             let md = std::fs::read_to_string(dir.join("sarvam").join(format!("{name}.md"))).unwrap();
-            out.insert(name, check_page(&lex, &seen, &md));
+            let third: Vec<Seen> = if std::env::var_os("NOOL_BOTH").is_some() {
+                let kept = std::fs::read(dir.join("tesseract").join(format!("{name}.json"))).unwrap();
+                serde_json::from_slice(&kept).unwrap()
+            } else {
+                Vec::new()
+            };
+            out.insert(name, check_page(&lex, &seen, &third, &md));
         }
         // the roles too, pages in book order
         let mut pages: Vec<crate::layout::Page> = out.iter().map(|(name, lines)| {

@@ -3,7 +3,7 @@
 A Windows desktop app (Rust + Tauri) to proofread and typeset scanned Tamil books, for people who are not technical.
 
 - Projects, one folder per book, worked in parts of a few pages.
-- Reading with the person's Sarvam key plus PaddleOCR on the computer, or checking text the person already has.
+- Reading with the person's Sarvam key plus PaddleOCR, Tesseract or both on the computer, or checking text the person already has.
 - Doubtful words marked, with suggestions, undo and group decisions.
 - PDF, Word and plain text export; backup and restore.
 
@@ -35,6 +35,7 @@ In Git Bash, with Rust (MSVC), Node and pnpm installed:
     cd app
     sh scripts/fetch-runtime.sh
     python scripts/build-wordlist.py <murugavel-ocr>
+    python scripts/copy-tesseract.py <Tesseract folder> <tessdata folder>
     pnpm install
     pnpm tauri dev
 

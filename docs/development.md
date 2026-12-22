@@ -6,6 +6,7 @@ Needs Rust 1.89 or newer (MSVC), Node and pnpm. In Git Bash:
     cd app
     sh scripts/fetch-runtime.sh                        # PDFium, OCR models, Typst, fonts, Windows DLLs
     python scripts/build-wordlist.py <murugavel-ocr>   # word list and morphology models
+    python scripts/copy-tesseract.py <Tesseract folder> <tessdata folder>   # second reader; needs objdump
     pnpm install
     pnpm tauri dev      # run
     pnpm tauri build    # installer in src-tauri/target/release/bundle/nsis/
@@ -37,6 +38,7 @@ Windows file dialogs cannot be driven this way; call the command behind them
 ## Before giving the installer to anyone
 - [ ] Any new word source checked, then credited in `credits.md` and `Credits.svelte`.
 - [ ] Read Microsoft's redistribution terms for the shipped DLLs.
+- [ ] Read the licences of the libraries shipped with Tesseract (`resources/tesseract`, some are LGPL) and add their notices.
 - [ ] One real run with a Sarvam key, including saving the key.
 - [ ] Install on a PC without development tools; read, check, export, back up, restore.
 - [ ] Try every file dialog by hand.

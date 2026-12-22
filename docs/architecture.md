@@ -10,6 +10,7 @@ The web view holds no files and never names a folder for page work: Rust keeps t
 | `project.rs` | The project folder: create, open, save, page pictures, backup, restore |
 | `ocr.rs` | A run over a range of pages: plan the cost, read, check, store |
 | `paddle.rs` | PP-OCRv5 Tamil detection and recognition through ONNX Runtime |
+| `tesseract.rs` | Runs the shipped `tesseract.exe` on a page and gathers its words into lines |
 | `sarvam.rs` | Sarvam Document AI |
 | `source.rs` | The person's own text: read `.docx`/`.txt`, cut into pages, find each scanned page in it |
 | `lexicon.rs` | Is this a Tamil word: word list, ThamizhiMorph models, sandhi, compounds |
@@ -34,6 +35,7 @@ The look is described in `design.md`.
       source.txt        only for projects made from the person's text
       pages/            page pictures, 2400 px wide, rebuilt from book.pdf when missing
       ocr/paddle/       pNNNN.json: lines and boxes read on this computer
+      ocr/tesseract/    the same from Tesseract, when chosen
       ocr/sarvam/       pNNNN.md: Sarvam's answer; pNNNN.job: the job number
       review/           pNNNN.json: the text being proofread; accepted.json
       history/          last 100 states of project.json; review/: last 50 versions of each page
@@ -52,9 +54,10 @@ Roles: prose, verse, anvaya, gloss, quote, source, heading, footnote, header, pa
 
 ## Reading a page
 1. Render the page with PDFium.
-2. PaddleOCR reads it here. The result is saved.
+2. PaddleOCR, Tesseract or both read it here, as chosen on the read bar. Each result is saved.
 3. Either Sarvam reads a one-page PDF (saved), or the matching stretch of the person's text is found.
-4. `checks.rs` uses the first text as the base and PaddleOCR for line boxes and as second reading.
+4. `checks.rs` uses the first text as the base and the chosen reader for line boxes and as second reading. With both,
+   PaddleOCR gives the boxes; a word either one reads as Sarvam did is not doubted, one both read otherwise is.
    It flags disagreements, words the lexicon does not know, sandhi mismatches, broken letter order,
    other scripts, and verse lines that do not rhyme.
 5. At the end of the run `layout.rs` sets line roles across all the new pages, and `review.rs` stores them.

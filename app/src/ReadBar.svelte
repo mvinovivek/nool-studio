@@ -11,7 +11,7 @@
   import Meter from './Meter.svelte'
   import { reveal } from './motion.js'
   import KeyForm from './KeyForm.svelte'
-  import { reading, readPages, stopReading } from './reading.svelte.js'
+  import { reading, readPages, stopReading, local, chooseReader } from './reading.svelte.js'
 
   let { first, last } = $props()
   let plan = $state(null)
@@ -46,6 +46,14 @@
     {#if plan.to_pay > 0 && !hasKey}
       <button onclick={() => (adding = !adding)} aria-expanded={adding}><Key />சாவியைச் சேர் · Add your Sarvam key</button>
     {/if}
+    <label class="reader">
+      <span>இந்தக் கணினியில் · On this computer</span>
+      <select value={local.reader} onchange={(e) => chooseReader(e.currentTarget.value)}>
+        <option value="paddle">PaddleOCR</option>
+        <option value="tesseract">Tesseract</option>
+        <option value="both">Both (recommended)</option>
+      </select>
+    </label>
     <button class="primary" onclick={() => readPages(first, last)} disabled={plan.to_pay > 0 && !hasKey}>
       <Play weight="fill" />படி · Read them {plan.to_pay ? `(about ₹${plan.rupees.toFixed(2)} + GST to Sarvam)` : '(no charge)'}
     </button>
@@ -56,5 +64,6 @@
 
 <style>
   .bar { margin: 0.6rem 1rem 0; }
+  .reader { display: grid; gap: 0.15rem; font-size: 0.85rem; }
   .form { flex-basis: 100%; max-width: 40rem; max-height: 45vh; overflow: auto; }
 </style>

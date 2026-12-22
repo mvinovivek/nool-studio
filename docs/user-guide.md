@@ -44,6 +44,16 @@ Only needed for **Read my PDF**.
 The key is kept in Windows' password store, never in the book's folder or a backup. Treat it like a password.
 **Change** and **Remove** are beside it. The cost is taken from your Sarvam account.
 
+## Which program reads on your computer
+Beside Sarvam, the pages are also read on your own computer, free, to find doubtful words. Choose on the read bar
+before pressing **Read them**; the choice is remembered. It affects only pages not read yet.
+
+| Choice | When |
+|---|---|
+| **Both** (recommended, chosen at first) | Fewest words to look at. A word is trusted if either one reads it as Sarvam did. Takes a few seconds more a page |
+| **Tesseract** | Nearly as few words as Both, on its own |
+| **PaddleOCR** | Fastest |
+
 ## Check a part
 The scanned page is on the left and its text on the right. The green box on the page shows the line you are on.
 

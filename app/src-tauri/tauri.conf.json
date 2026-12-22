@@ -46,6 +46,8 @@
       "resources/morph/*": "morph/",
       "resources/words.tsv.gz": "words.tsv.gz",
       "resources/typst/*": "typst/",
+      "resources/tesseract/*": "tesseract/",
+      "resources/tesseract/tessdata/*": "tesseract/tessdata/",
       "resources/fonts/*": "fonts/"
     }
   }

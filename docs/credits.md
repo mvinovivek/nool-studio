@@ -21,6 +21,8 @@ This applies to the word list, not to the app's code.
 |---|---|---|
 | [ThamizhiMorph](https://github.com/sarves/thamizhi-morph), recognises inflected words | K. Sarveswaran and colleagues (Sarveswaran, Dias, Butt, 2019) | Apache-2.0 |
 | PaddleOCR and the PP-OCRv5 Tamil model, reads pages on the computer | PaddlePaddle authors | Apache-2.0 |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) and its Tamil and English data, reads pages on the computer | Tesseract authors | Apache-2.0 |
+| Leptonica and the other libraries Tesseract uses | their authors | BSD-2 (Leptonica); the others under their own licences |
 | Typst, makes the PDF | Typst project | Apache-2.0 |
 | PDFium, shows pages | PDFium authors | see the licence file shipped with the app |
 | ONNX Runtime and DirectML | Microsoft | MIT; Microsoft's redistribution terms |

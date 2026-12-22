@@ -8,6 +8,7 @@ use crate::project::{self, write_safely};
 use crate::review;
 use crate::sarvam::{Sarvam, RUPEES_PER_PAGE};
 use crate::source;
+use crate::tesseract::Tesseract;
 use pdfium_render::prelude::Pdfium;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -53,13 +54,47 @@ pub fn plan(dir: &Path, first: u32, last: u32) -> Plan {
 pub struct Engines {
     pub resources: PathBuf,
     paddle: Option<Paddle>,
+    tesseract: Option<Tesseract>,
     lexicon: Option<Lexicon>,
 }
 
 impl Engines {
     pub fn new(resources: PathBuf) -> Engines {
-        Engines { resources, paddle: None, lexicon: None }
+        Engines { resources, paddle: None, tesseract: None, lexicon: None }
     }
+}
+
+/// Which program reads the page on this computer, beside Sarvam.
+#[derive(serde::Deserialize, Clone, Copy, Default, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Reader {
+    #[default]
+    Paddle,
+    Tesseract,
+    Both,
+}
+
+/// One reader's lines for a page, kept on disk so a page is read only once by each.
+fn local_reading(engines: &mut Engines, dir: &Path, page: u32, png: &[u8], reader: Reader) -> Result<Vec<Seen>, String> {
+    let folder = dir.join("ocr").join(if reader == Reader::Tesseract { "tesseract" } else { "paddle" });
+    let kept = folder.join(format!("p{page:04}.json"));
+    if let Some(seen) = std::fs::read(&kept).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
+        return Ok(seen);
+    }
+    let seen = if reader == Reader::Tesseract {
+        if engines.tesseract.is_none() {
+            engines.tesseract = Some(Tesseract::load(engines.resources.join("tesseract"))?);
+        }
+        engines.tesseract.as_ref().ok_or("Tesseract not loaded")?.read(png)?
+    } else {
+        if engines.paddle.is_none() {
+            engines.paddle = Some(Paddle::load(&engines.resources.join("models"))?);
+        }
+        engines.paddle.as_mut().ok_or("OCR engine not loaded")?.read(png)?
+    };
+    std::fs::create_dir_all(&folder).map_err(|e| format!("cannot save: {e}"))?;
+    write_safely(&kept, &serde_json::to_vec(&seen).map_err(|e| e.to_string())?)?;
+    Ok(seen)
 }
 
 /// A page of the book as a PDF of its own, so Sarvam gets the scan at full quality.
@@ -80,12 +115,13 @@ pub fn run(
     pages: u32,
     first: u32,
     last: u32,
+    reader: Reader,
     cancel: &AtomicBool,
     progress: impl Fn(Progress),
 ) -> Result<u32, String> {
     let todo: Vec<u32> = (first.max(1)..=last.min(pages)).filter(|&p| !review::page_file(dir, p).exists()).collect();
     let total = todo.len() as u32;
-    for sub in ["ocr/paddle", "ocr/sarvam"] {
+    for sub in ["ocr/sarvam"] {
         std::fs::create_dir_all(dir.join(sub)).map_err(|e| format!("cannot save: {e}"))?;
     }
     if engines.lexicon.is_none() {
@@ -108,7 +144,7 @@ pub fn run(
         let step = |step| progress(Progress { done, total, page, step });
         let read = match &own {
             Own::Pages(chunks) => text_page(engines, dir, chunks, page).map(Some),
-            _ => read_page(pdfium, engines, sarvam, &own, dir, pages, page, cancel, &step),
+            _ => read_page(pdfium, engines, sarvam, &own, dir, pages, page, reader, cancel, &step),
         };
         match read {
             Ok(Some(p)) => fresh.push(p),
@@ -156,26 +192,21 @@ fn read_page(
     dir: &Path,
     pages: u32,
     page: u32,
+    reader: Reader,
     cancel: &AtomicBool,
     step: &impl Fn(&'static str),
 ) -> Result<Option<layout::Page>, String> {
     let locked = || pdfium.lock().map_err(|_| "PDF engine stopped, restart the app".to_string());
 
     step("reading here");
-    let kept = dir.join("ocr/paddle").join(format!("p{page:04}.json"));
-    let saved: Option<Vec<Seen>> = std::fs::read(&kept).ok().and_then(|b| serde_json::from_slice(&b).ok());
     let png = project::page_png(&*locked()?, dir, pages, page)?;
-    let seen = match saved {
-        Some(seen) => seen,
-        None => {
-            if engines.paddle.is_none() {
-                engines.paddle = Some(Paddle::load(&engines.resources.join("models"))?);
-            }
-            let seen = engines.paddle.as_mut().ok_or("OCR engine not loaded")?.read(&png)?;
-            write_safely(&kept, &serde_json::to_vec(&seen).map_err(|e| e.to_string())?)?;
-            seen
-        }
-    };
+    let first = if reader == Reader::Tesseract { Reader::Tesseract } else { Reader::Paddle };
+    let mut seen = local_reading(engines, dir, page, &png, first)?;
+    if seen.is_empty() && first == Reader::Tesseract {
+        // Tesseract sometimes finds nothing on a page it cannot lay out: use the other reader for it
+        seen = local_reading(engines, dir, page, &png, Reader::Paddle)?;
+    }
+    let third = if reader == Reader::Both { local_reading(engines, dir, page, &png, Reader::Tesseract)? } else { Vec::new() };
 
     let text = match own {
         Own::Scan(index) => {
@@ -208,7 +239,7 @@ fn read_page(
         .into_dimensions()
         .map_err(|e| e.to_string())?;
     let lines = match &text {
-        Some(text) => checks::check_page(lexicon, &seen, text),
+        Some(text) => checks::check_page(lexicon, &seen, &third, text),
         None => source::own_reading(&seen),
     };
     let text = text.unwrap_or_default();
@@ -237,8 +268,8 @@ mod tests {
         let (dir, p) = project::build(&pdfium.lock().unwrap(), &root, "with scan", Some(Path::new(&sample)), Some(&whole), 10).unwrap();
         assert_eq!(plan(&dir, 1, 4).to_pay, 0);
         // out of order on purpose: finding a page must not depend on the pages before it
-        assert_eq!(run(&pdfium, &mut engines, None, &dir, p.pages, 3, 3, &go, |_| {}), Ok(1));
-        assert_eq!(run(&pdfium, &mut engines, None, &dir, p.pages, 1, 4, &go, |_| {}), Ok(3));
+        assert_eq!(run(&pdfium, &mut engines, None, &dir, p.pages, 3, 3, Reader::default(), &go, |_| {}), Ok(1));
+        assert_eq!(run(&pdfium, &mut engines, None, &dir, p.pages, 1, 4, Reader::default(), &go, |_| {}), Ok(3));
         for page in 1..=4u32 {
             let view = review::view(&dir, page).unwrap().unwrap();
             let got: Vec<String> = view.lines.iter().flat_map(|l| l.words.iter().map(|w| checks::core(&w.t))).filter(|w| !w.is_empty()).collect();
@@ -256,7 +287,7 @@ mod tests {
 
         let (dir, p) = project::build(&pdfium.lock().unwrap(), &root, "text only", None, Some(&whole), 10).unwrap();
         assert!(p.pdf_sha256.is_empty() && p.pages > 1 && project::open(&dir).is_ok());
-        assert_eq!(run(&pdfium, &mut engines, None, &dir, p.pages, 1, p.pages, &go, |_| {}), Ok(p.pages));
+        assert_eq!(run(&pdfium, &mut engines, None, &dir, p.pages, 1, p.pages, Reader::default(), &go, |_| {}), Ok(p.pages));
         let view = review::view(&dir, 1).unwrap().unwrap();
         let words: Vec<_> = view.lines.iter().flat_map(|l| &l.words).collect();
         println!("text only, page 1: {} words, {} flagged", words.len(), words.iter().filter(|w| w.level > 0).count());
@@ -287,7 +318,7 @@ mod tests {
         let mut engines = Engines::new(resources);
         let go = AtomicBool::new(false);
         let started = std::time::Instant::now();
-        assert_eq!(run(&pdfium, &mut engines, None, &dir, project.pages, 1, 2, &go, |_| {}), Ok(2));
+        assert_eq!(run(&pdfium, &mut engines, None, &dir, project.pages, 1, 2, Reader::default(), &go, |_| {}), Ok(2));
         let view = review::view(&dir, 1).unwrap().unwrap();
         let words: Vec<_> = view.lines.iter().flat_map(|l| &l.words).collect();
         let flagged = words.iter().filter(|w| w.level > 0).count();
@@ -295,8 +326,24 @@ mod tests {
         assert!(words.len() > 150 && flagged < words.len() / 4);
         assert_eq!(plan(&dir, 1, 2), Plan { rupees: 0.0, to_read: 0, to_pay: 0 });
         // without a key, a page that needs buying is refused with a clear message
-        assert!(run(&pdfium, &mut engines, None, &dir, project.pages, 3, 3, &go, |_| {}).is_err());
+        assert!(run(&pdfium, &mut engines, None, &dir, project.pages, 3, 3, Reader::default(), &go, |_| {}).is_err());
 
+        // the same pages again with each of the other choices, on a fresh copy of the project
+        for (reader, label) in [(Reader::Tesseract, "Tesseract"), (Reader::Both, "both")] {
+            let (dir, project) = project::create(&pdfium.lock().unwrap(), &root, label, Path::new(&sample), 2).unwrap();
+            std::fs::create_dir_all(dir.join("ocr/sarvam")).unwrap();
+            for (page, name) in [(1, "p0101.md"), (2, "p0102.md")] {
+                std::fs::copy(Path::new(&md).join(name), sarvam_file(&dir, page)).unwrap();
+            }
+            assert_eq!(run(&pdfium, &mut engines, None, &dir, project.pages, 1, 2, reader, &go, |_| {}), Ok(2));
+            let view = review::view(&dir, 1).unwrap().unwrap();
+            let words: Vec<_> = view.lines.iter().flat_map(|l| &l.words).collect();
+            let flagged = words.iter().filter(|w| w.level > 0).count();
+            println!("{label}, page 1: {} words, {flagged} flagged", words.len());
+            assert!(words.len() > 150 && flagged < words.len() / 4);
+            assert!(dir.join("ocr/tesseract/p0001.json").exists());
+            assert_eq!(dir.join("ocr/paddle/p0001.json").exists(), reader == Reader::Both);
+        }
         crate::remove_test_folder(&root);
     }
 }
