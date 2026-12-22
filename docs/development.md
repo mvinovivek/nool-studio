@@ -35,11 +35,26 @@ in light and dark, at 1280 x 850 and 900 x 650, and check the console is empty.
 Windows file dialogs cannot be driven this way; call the command behind them
 (`window.__TAURI_INTERNALS__.invoke`) and try the dialogs by hand.
 
-## Before giving the installer to anyone
+## Release
+The installer is published by hand as a GitHub release. Build it with the build machine's paths left out, or the
+program carries the Windows account name (Git Bash, from `app/`, with your own two paths):
+
+    export CARGO_ENCODED_RUSTFLAGS="$(printf -- '--remap-path-prefix=%s=~\x1f--remap-path-prefix=%s=.' '<home folder>' '<repository folder>')"
+    pnpm tauri build
+    grep -a -i -c '<account name>' src-tauri/target/release/nool-studio.exe    # must print 0
+
+Then copy the installer, name it `Nool.Studio_<version>_x64-setup.exe`, and publish it with `third-party.txt`
+(update that file when a shipped library changes):
+
+    gh release create v<version> --prerelease --notes-file <notes> <installer> docs/third-party.txt
+
+## Before handing the installer out widely
 - [ ] Any new word source checked, then credited in `credits.md` and `Credits.svelte`.
 - [ ] Read Microsoft's redistribution terms for the shipped DLLs.
-- [ ] Read the licences of the libraries shipped with Tesseract (`resources/tesseract`, some are LGPL) and add their notices.
-- [ ] One real run with a Sarvam key, including saving the key.
+- [ ] Have the licence list for the Tesseract libraries (`third-party.txt`) checked; some are LGPL or GPL.
+      It is published beside the installer but not yet installed with the app.
+- [x] One real run with a Sarvam key, including saving the key (2026-12-22).
 - [ ] Install on a PC without development tools; read, check, export, back up, restore.
 - [ ] Try every file dialog by hand.
 - [ ] One trial with real Google Docs text.
+- [ ] Code signing, so Windows does not warn.

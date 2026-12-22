@@ -5,9 +5,15 @@ A Windows desktop app (Rust + Tauri) to proofread and typeset scanned Tamil book
 - Projects, one folder per book, worked in parts of a few pages.
 - Reading with the person's Sarvam key plus PaddleOCR, Tesseract or both on the computer, or checking text the person already has.
 - Doubtful words marked, with suggestions, undo and group decisions.
+- Tamil typed from English letters; paragraphs and stanzas arranged, lines split and joined.
 - PDF, Word and plain text export; backup and restore.
+- Menus in English or Tamil.
 
-**Not yet ready to hand out:** it has not been installed on a clean PC or run with a real Sarvam key (`docs/development.md`).
+## Download
+[Nool Studio 0.1.0, test version](https://github.com/mvinovivek/nool-studio/releases/tag/v0.1.0) for 64-bit Windows.
+The installer is not signed, so Windows may warn before running it. How to use it: `docs/user-guide.md`.
+
+It is an early version: it has not yet been tried on a PC without development tools (`docs/development.md`).
 
 ## Licence
 The code in this repository is under the Apache License 2.0 (`LICENSE`). What the build downloads or generates
@@ -22,6 +28,7 @@ Who made what, with thanks: `docs/credits.md`.
 | `docs/architecture.md` | How the code and the project folder are laid out |
 | `docs/design.md` | Colours, type, icons, motion |
 | `docs/credits.md` | Dictionaries and tools used, and their terms |
+| `docs/third-party.txt` | Licences of the software shipped in the installer |
 | `docs/plan.md` | Why it was built, trial results, licences, what is left |
 
 ## Layout

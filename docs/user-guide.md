@@ -1,7 +1,12 @@
 # Nool Studio: how to use it
 
 Nool Studio helps you turn a scanned Tamil book into clean text, check it, and make a PDF or Word file.
-Buttons are in Tamil with English under or beside them. This guide names the English.
+Menus are in English. To have them in Tamil, open **Settings** and change the language.
+
+## Install
+1. Open the [download page](https://github.com/mvinovivek/nool-studio/releases) and get the file ending in `setup.exe`.
+2. Run it. If Windows says it protected your PC, choose **More info**, then **Run anyway**
+   (only for a file you got from that page).
 
 Your computer's light or dark setting decides how the app looks.
 
@@ -76,10 +81,11 @@ vowel or pick from the list. A Tamil keyboard set up in Windows works as usual.
 | ந in the middle of a word | `n-` |
 | keep two letters apart | `_` (`n_g` is not ங்க) |
 
-To correct any word, marked or not, click it. **Delete word** removes it. The pencil at the end of a line edits the whole line.
+To correct any word, marked or not, click it. **Delete word** removes it, and **New line from here** breaks the line
+before it. The pencil at the end of a line edits the whole line.
 
 ## Arrange paragraphs and verses
-On the text side choose **வடிவமைப்பு · Layout**. Each box is one paragraph (or stanza) in the finished book.
+On the text side choose **Layout**. Each box is one paragraph (or stanza) in the finished book.
 Click a line, or Shift+click for several, then:
 
 | Button | What it does |
@@ -108,7 +114,7 @@ with a gap before the next stanza.
   three-line verses) and press it. Choose a different number for the next chapter.
 
 ## Settings
-The gear button (and **Settings** on the first screen) sets the language of menus (Tamil or English), Tamil
+The gear button (and **Settings** on the first screen) sets the language of menus (English at first, or Tamil), Tamil
 typing, the reader on this computer and the Sarvam key.
 
 ## Check a part
@@ -159,6 +165,7 @@ after asking you. Change all only if you are sure: each changed page can be undo
 - **Plain text**.
 
 A file made before every page is checked says it is a draft. Earlier exports are never replaced.
+**Show folder** opens the project's folder with the file just made selected.
 
 ## Keep your work safe
 Work is saved as you go. Also:

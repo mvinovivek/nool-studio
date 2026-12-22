@@ -19,14 +19,17 @@ The web view holds no files and never names a folder for page work: Rust keeps t
 | `difflib.rs` | Python's `SequenceMatcher`, so results match the Python original |
 | `layout.rs` | Say what each line is: verse, commentary, heading, header and so on |
 | `review.rs` | The text being proofread, edits, undo, accepted words, grouped doubts |
-| `export.rs` | Word, PDF (through Typst) and plain text |
+| `export.rs` | Word, PDF (through Typst) and plain text; where each paragraph or stanza begins |
 
 `checks.rs`, `lexicon.rs`, `layout.rs` and the paragraph rules in `export.rs` are ports from `murugavel-ocr`.
 
 ## Screens (`app/src`)
-`App.svelte` switches between `Home`, `NewProject`, `ProjectView`, `Viewer`, `Doubts` and `Credits`.
-`ReviewText` is the text pane, `ReadBar` the reading offer and progress, `ExportBox` and `KeyForm` the cards on the
-project screen, `Meter` a progress bar. `reading.svelte.js` keeps an OCR run alive across screens.
+`App.svelte` switches between `Home`, `NewProject`, `ProjectView`, `Viewer`, `Doubts`, `Settings` and `Credits`.
+The text side of `Viewer` is `ReviewText` (words) or `LayoutText` (paragraphs, stanzas, line order).
+`TamilInput` is every correction box that types Tamil by sound (`translit.js`, `typing.svelte.js`). `ReadBar` is the
+reading offer and progress, `ExportBox` and `KeyForm` the cards on the project screen, `Meter` a progress bar.
+`settings.svelte.js` holds the menu language and `t(tamil, english)`, which every label goes through.
+`roles.js` names the line kinds. `reading.svelte.js` keeps an OCR run alive across screens.
 The look is described in `design.md`.
 
 ## The project folder
@@ -47,11 +50,21 @@ The app also keeps `recent.json` in `%LOCALAPPDATA%\org.noolstudio.desktop`.
 
 ### A page of text (`review/pNNNN.json`)
     { "format": 1, "lines": [
-      { "box": [left, top, right, bottom], "role": "verse", "indent": 2, "cont": false,
+      { "box": [left, top, right, bottom], "role": "verse", "indent": 2, "cont": false, "para": true,
         "words": [ { "t": "word", "level": 0, "why": [], "suggest": [] } ] } ] }
 
 `level` is 0 (no doubt) to 3 (strongest). `why` holds English reasons; `ReviewText.svelte` translates them.
 Roles: prose, verse, anvaya, gloss, quote, source, heading, footnote, header, page_number, noise.
+
+`para` is written only once the person has arranged the line: it says whether a paragraph or stanza begins here.
+Without it `export.rs` decides from the role, indent and opening words. `page_text` also returns `starts`, the same
+answer for every line, so the Layout view shows what the finished book will have.
+
+Edits (`edit_text`): correct a word, change or add a line, set role, indent or paragraph start, move a line, group
+lines, find stanzas, split a line at a word, remove lines. Each is undone as one step.
+
+**Find stanzas** breaks after lines ending in a verse number; without any, where the distance between two lines is
+over 1.35 times the usual one among the chosen lines. Pasted text has no real boxes, so only numbers work there.
 
 ## Reading a page
 1. Render the page with PDFium.
@@ -76,6 +89,7 @@ A project with text and no scan skips 1 to 3 and checks the dictionary and sandh
 ## Commands the window calls
 Projects: `default_location`, `recent_projects`, `forget_project`, `create_project`, `open_project`,
 `restore_backup`, `back_up`, `show_folder`, `set_current_page`, `set_checked`, `set_part_size`, `page_image`.
+Typing: `tamil_words`.
 Reading: `ocr_plan`, `ocr_run`, `ocr_stop` (progress arrives as the `ocr-progress` event), `has_key`, `save_key`.
 Text: `page_text`, `edit_text`, `undo_text`, `accept_word`, `list_doubts`, `settle_word`.
 Output: `export_book`.

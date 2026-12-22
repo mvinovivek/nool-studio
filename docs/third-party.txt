@@ -1,0 +1,57 @@
+Third-party software and data in the Nool Studio Windows installer
+
+Nool Studio itself is Apache-2.0: https://github.com/mvinovivek/nool-studio
+Words, dictionaries and models are credited in the app (Credits) and in docs/credits.md of that repository.
+The shipped word list is offered under CC BY-SA 4.0.
+
+TESSERACT (folder "tesseract")
+Tesseract runs as a separate program. It and its libraries are unmodified builds for Windows. Each stays
+under its own licence. Source code is available from the projects below.
+
+tesseract, tessdata        Apache-2.0            https://github.com/tesseract-ocr/tesseract
+leptonica                  BSD-2-Clause          https://github.com/DanBloomberg/leptonica
+libiconv                   LGPL-2.1-or-later     https://ftp.gnu.org/pub/gnu/libiconv/
+libintl (gettext)          LGPL-2.1-or-later     https://ftp.gnu.org/pub/gnu/gettext/
+libidn2                    LGPL-3.0-or-later or GPL-2.0-or-later   https://ftp.gnu.org/gnu/libidn/
+libunistring               LGPL-3.0-or-later or GPL-2.0-or-later   https://ftp.gnu.org/gnu/libunistring/
+libjbig (JBIG-KIT)         GPL-2.0-or-later      https://www.cl.cam.ac.uk/~mgk25/jbigkit/
+libgcc, libstdc++          GPL-3.0 with GCC Runtime Library Exception   https://gcc.gnu.org/
+winpthreads                MIT and BSD           https://www.mingw-w64.org/
+libarchive                 BSD-2-Clause          https://github.com/libarchive/libarchive
+libb2                      CC0-1.0               https://github.com/BLAKE2/libb2
+brotli                     MIT                   https://github.com/google/brotli
+bzip2                      bzip2 licence         https://sourceware.org/bzip2/
+OpenSSL (libcrypto)        Apache-2.0            https://github.com/openssl/openssl
+curl                       curl licence          https://curl.se/
+libdeflate                 MIT                   https://github.com/ebiggers/libdeflate
+expat                      MIT                   https://github.com/libexpat/libexpat
+giflib                     MIT                   https://giflib.sourceforge.net/
+libjpeg                    IJG and BSD-3-Clause  https://github.com/libjpeg-turbo/libjpeg-turbo
+LERC                       Apache-2.0            https://github.com/Esri/lerc
+lz4                        BSD-2-Clause          https://github.com/lz4/lz4
+xz (liblzma)               0BSD                  https://github.com/tukaani-project/xz
+OpenJPEG                   BSD-2-Clause          https://github.com/uclouvain/openjpeg
+libpng                     libpng licence        http://www.libpng.org/pub/png/libpng.html
+libpsl                     MIT                   https://github.com/rockdaboot/libpsl
+libwebp                    BSD-3-Clause          https://chromium.googlesource.com/webm/libwebp
+libssh2                    BSD-3-Clause          https://github.com/libssh2/libssh2
+libtiff                    libtiff licence       https://gitlab.com/libtiff/libtiff
+zstd                       BSD-3-Clause          https://github.com/facebook/zstd
+zlib                       zlib licence          https://zlib.net/
+
+Full licence texts
+  GPL-2.0   https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+  GPL-3.0   https://www.gnu.org/licenses/gpl-3.0.txt
+  LGPL-2.1  https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
+  LGPL-3.0  https://www.gnu.org/licenses/lgpl-3.0.txt
+  GCC Runtime Library Exception  https://www.gnu.org/licenses/gcc-exception-3.1.html
+
+OTHER PARTS
+PaddleOCR PP-OCRv5 Tamil models   Apache-2.0    https://github.com/PaddlePaddle/PaddleOCR
+ThamizhiMorph                     Apache-2.0    https://github.com/sarves/thamizhi-morph
+Typst                             Apache-2.0    https://github.com/typst/typst
+PDFium                            BSD-3-Clause and others   https://pdfium.googlesource.com/pdfium/
+ONNX Runtime                      MIT           https://github.com/microsoft/onnxruntime
+DirectML                          Microsoft Software License   https://github.com/microsoft/DirectML
+Noto Tamil, Plus Jakarta Sans     OFL-1.1
+Phosphor Icons, Tauri, Svelte     MIT or Apache-2.0

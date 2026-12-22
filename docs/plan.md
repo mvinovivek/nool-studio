@@ -20,7 +20,7 @@ Both then share: review, structure marking, formatting, export to Word and PDF.
 
 ## Design
 - Tauri 2, Rust for all logic, web interface (Svelte, as in the review client, so screens can be borrowed).
-- Interface in Tamil and English, large text, automatic saving. One folder per book.
+- Interface in Tamil or English, large text, automatic saving. One folder per book.
 - One person, one decision per word. No voting.
 - Sarvam key stored in the Windows credential store. Show the cost before each run. Never pay twice for a page.
 - Page images from the PDF: pdfium. Second reading: PaddleOCR (PP-OCRv5 Tamil) on CPU, with Tesseract as tie-breaker, both bundled.
@@ -148,17 +148,21 @@ The two new books are not in this repository: no licence is stated for them.
 3. ~~Review screen.~~ First version done 2026-12-22. Open: reasons in Tamil, adding a line at the top of a page.
 4. ~~Structure, Typst and Word export.~~ Done 2026-12-22. Line roles agree with `layout.py` on 754 of 759 lines;
    header detection differs on purpose for short parts.
-5. ~~Installer.~~ Builds (about 50 MB). Still to do: install on a clean PC; two or three devotees try it while we watch.
+5. ~~Installer.~~ Published 2026-12-22 as the test release v0.1.0 (about 74 MB). Still to do: install on a clean PC;
+   two or three devotees try it while we watch.
 6. ~~Own text.~~ Done 2026-12-22. With the scan, each page is found inside the person's text using PaddleOCR.
    Tested with cached OCR text standing in for Google Docs output, on 4 pages.
 
 7. ~~Visual design.~~ Done 2026-12-22: grass green, Phosphor icons, motion; see `design.md`.
 
+8. ~~After the first use.~~ Done 2026-12-22: Tesseract as a choice of reader, Tamil typing by sound, Layout view
+   (stanzas, find stanzas, split a line, delete a word), one menu language, Settings. A run with the real Sarvam
+   service worked.
+
 ## Not done
-- A call to the real Sarvam service; saving a real key.
-- Tesseract as a third reading (PaddleOCR alone: 81% in trial 1, more flags).
 - A test with real Google Docs text.
 - Installing on a clean PC; trying the Windows file dialogs by hand.
+- Tamil typing in the new project's name and paste boxes. Some error messages are in English only.
 - Index pages and tables. Adding a line above the first line of a page.
 - Code signing. Mac.
 
