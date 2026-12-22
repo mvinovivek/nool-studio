@@ -48,8 +48,7 @@
 <style>
   .head { margin: 0; }
   .notice .path { flex: 1 1 16rem; color: inherit; }
-  .formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
-  .format { flex-direction: column; border-radius: var(--r-md); padding: 1.1rem 0.5rem; text-align: center; }
-  .format :global(svg) { font-size: 2.2rem; color: var(--accent); }
-  .format:hover:not(:disabled) { transform: translateY(-3px); }
+  .formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  .format { flex-direction: column; padding: var(--s4) var(--s2); text-align: center; }
+  .format :global(svg) { font-size: 1.75rem; color: var(--accent); }
 </style>

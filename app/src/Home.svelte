@@ -121,26 +121,24 @@
 </main>
 
 <style>
-  .home { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4rem; padding-top: 4.5rem; align-items: start; }
-  .intro { gap: 1.3rem; position: sticky; top: 4.5rem; }
-  .mark { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); font-size: 2.3rem; box-shadow: 0 16px 30px -14px var(--accent); }
-  h1 { font-size: 3.4rem; }
-  h1 small { font-size: 1.15rem; letter-spacing: 0; }
-  .lead { font-size: 1.1rem; max-width: 24rem; }
-  .actions { display: grid; gap: 0.7rem; justify-items: start; margin-top: 0.6rem; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+  .home { display: grid; grid-template-columns: 20rem minmax(0, 1fr); gap: var(--s7); padding-top: var(--s7); align-items: start; }
+  .intro { position: sticky; top: var(--s7); }
+  .mark { display: flex; color: var(--accent); font-size: 2.5rem; }
+  .lead { font-size: 1rem; }
+  .actions { display: grid; gap: var(--s2); }
+  .actions button { justify-content: flex-start; }
+  .actions button.go { justify-content: space-between; }
+  h2 { min-height: 2.5rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
   section, li { min-width: 0; }
-  button.book { display: grid; gap: 0.55rem; width: 100%; border: 0; border-radius: calc(var(--r-lg) - 0.4rem); text-align: left; justify-content: stretch; justify-items: stretch; }
-  button.book:hover:not(:disabled) { background: var(--panel); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
-  button.book:hover:not(:disabled) .orb { transform: translateX(3px); background: var(--accent); color: var(--on-accent); }
-  button.book .orb { background: var(--tint); color: var(--accent); }
-  .top { display: flex; align-items: center; gap: 0.8rem; font-size: 1.15rem; }
-  .missing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; justify-items: start; overflow-wrap: anywhere; border: 1px dashed var(--line-strong); box-shadow: none; }
-  .empty { display: flex; gap: 1rem; align-items: center; padding: 2rem 1.4rem; }
-  .ghost { height: 7.5rem; animation: pulse 1.4s var(--ease) infinite alternate; }
+  button.book { display: grid; gap: var(--s2); width: 100%; border: 0; border-radius: var(--r-lg); text-align: left; justify-content: stretch; justify-items: stretch; }
+  .top { display: flex; align-items: center; gap: var(--s3); font-size: 1.05rem; }
+  .missing { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); justify-items: start; overflow-wrap: anywhere; }
+  .empty { display: flex; gap: var(--s4); align-items: center; }
+  .ghost { height: 7rem; animation: pulse 1.4s ease-in-out infinite alternate; }
   @keyframes pulse { to { opacity: 0.45; } }
-  @media (max-width: 860px) {
-    .home { grid-template-columns: 1fr; gap: 2.5rem; padding-top: 2rem; }
+  @media (max-width: 760px) {
+    .home { grid-template-columns: 1fr; gap: var(--s6); padding-top: var(--s5); }
     .intro { position: static; }
   }
 </style>

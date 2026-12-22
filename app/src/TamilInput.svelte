@@ -1,17 +1,33 @@
 <script>
-  // A text box where "amma" types as அம்மா. Space, Enter or leaving the box takes the likeliest word;
-  // Backspace straight after gives the spelling exactly as typed. A Tamil keyboard passes through untouched.
+  // A text box that types Tamil from English letters, with a list of choices like Google's typing tool.
+  // The list always holds the exact spelling and the English letters, so any word can be typed, known or not.
+  // Up/Down or 1-9 choose; Space or Enter takes the choice; Esc keeps the English. A Tamil keyboard passes through.
   import { invoke } from '@tauri-apps/api/core'
   import { toTamil } from './translit.js'
-  import { typing, setTamil } from './typing.svelte.js'
+  import { typing, setTamil, preferred, prefer } from './typing.svelte.js'
 
   let { value = $bindable(''), label, placeholder = '', focus = false } = $props()
   let box
-  let latin = '' // the English letters of the word being typed
+  let latin = $state('') // the English letters of the word being typed
   let start = 0
   let shown = $state('') // that word as it stands in the box
-  let choices = $state([])
+  let known = $state([]) // words from the word list that sound like it
+  let at = $state(0) // the highlighted choice
   let taken = null // { start, typed, word, caret } of the last word swapped in
+
+  let choices = $derived.by(() => {
+    if (!shown) return []
+    const list = known.slice(0, 5).map((text) => ({ text, note: '' }))
+    const spelled = list.find((c) => c.text === shown)
+    if (spelled) spelled.note = 'as typed'
+    else list.push({ text: shown, note: 'as typed' })
+    list.push({ text: latin, note: 'English' })
+    // letters that spell one thing on purpose (n-, _, N L R inside a word): that spelling leads
+    const meant = /n-|_|.[NLR]/.test(latin)
+    const mine = list.findIndex((c) => c.text === (preferred(latin) ?? (meant ? shown : null)))
+    if (mine > 0) list.unshift(...list.splice(mine, 1))
+    return list
+  })
 
   const lookup = (word) => invoke('tamil_words', { word }).catch(() => [])
   lookup('') // loads the word list before it is needed
@@ -26,17 +42,19 @@
     const next = toTamil(latin)
     put(start, start + shown.length, next)
     shown = next
-    choices = []
-    if (next) lookup(next).then((list) => shown === next && (choices = list))
+    known = []
+    at = 0
+    if (next) lookup(next).then((list) => shown === next && (known = list))
   }
 
   function forget() {
     latin = shown = ''
-    choices = []
+    known = []
+    at = 0
   }
 
   // swap the finished word for `word`, keeping the cursor where it was relative to what follows
-  function take(word, from = start, typed = shown) {
+  function swap(from, typed, word) {
     if (!word || word === typed || box.value.slice(from, from + typed.length) !== typed) return
     const after = box.selectionStart - (from + typed.length)
     put(from, from + typed.length, word)
@@ -44,19 +62,34 @@
     taken = { start: from, typed, word, caret: box.selectionStart }
   }
 
+  // end the word with the highlighted choice
   function commit() {
     if (!shown) return
-    const [from, typed, list] = [start, shown, choices]
+    const [from, typed, letters, ready, word] = [start, shown, latin, known.length, choices[at]?.text]
+    const moved = at > 0
+    const chose = moved || /n-|_|.[NLR]/.test(latin)
     forget()
-    if (list.length) take(list[0], from, typed)
-    else lookup(typed).then((late) => take(late[0], from, typed))
+    if (moved) prefer(letters, word)
+    if (ready || chose) swap(from, typed, word)
+    else lookup(typed).then((late) => swap(from, typed, preferred(letters) ?? late[0]))
+  }
+
+  function pick(i) {
+    at = i
+    const [letters, word] = [latin, choices[i].text]
+    prefer(letters, i === 0 ? null : word)
+    swap(start, shown, word)
+    forget()
+    taken = null
+    box.focus()
   }
 
   function beforeinput(e) {
     if (!typing.tamil) return
-    const at = box.selectionStart
-    const here = shown && at === start + shown.length && at === box.selectionEnd
-    if (e.inputType === 'insertText' && /^[a-zA-Z]$/.test(e.data ?? '')) {
+    const cursor = box.selectionStart
+    const here = shown && cursor === start + shown.length && cursor === box.selectionEnd
+    const c = e.inputType === 'insertText' ? (e.data ?? '') : ''
+    if (/^[a-zA-Z]$/.test(c) || (here && (c === '_' || (c === '-' && latin.endsWith('n'))))) {
       e.preventDefault()
       if (!here) {
         commit()
@@ -65,13 +98,17 @@
         if (box.selectionEnd > start) put(start, box.selectionEnd, '')
       }
       taken = null
-      latin += e.data
+      latin += c
       show()
+    } else if (here && /^[1-9]$/.test(c) && choices[c - 1]) {
+      e.preventDefault()
+      pick(c - 1)
     } else if (e.inputType === 'deleteContentBackward' && here) {
       e.preventDefault()
       latin = latin.slice(0, -1)
       show()
-    } else if (e.inputType === 'deleteContentBackward' && taken && (at === taken.caret || at === taken.caret + 1)) {
+    } else if (e.inputType === 'deleteContentBackward' && taken && (cursor === taken.caret || cursor === taken.caret + 1)) {
+      // straight after a swap, Backspace gives the spelling as typed
       e.preventDefault()
       const { start: from, typed, word } = taken
       taken = null
@@ -79,23 +116,29 @@
     } else if (e.inputType === 'insertText') {
       // a space or a mark ends the word; the choice is made before it goes in
       commit()
-      if (e.data !== ' ') taken = null
+      if (c !== ' ') taken = null
     } else forget()
   }
 
   function keydown(e) {
-    if (e.key === 'Enter' && shown) {
+    if (e.ctrlKey && e.code === 'Space') {
+      e.preventDefault()
+      commit()
+      setTamil(!typing.tamil)
+    } else if (!shown) return
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      at = (at + (e.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length
+    } else if (e.key === 'Enter') {
       e.preventDefault() // the first Enter settles the word, the next one saves
       commit()
-    } else if (/^(Arrow|Home|End|Escape|Tab)/.test(e.key)) commit()
-  }
-
-  function pick(word) {
-    const [from, typed] = [start, shown]
-    forget()
-    take(word, from, typed)
-    taken = null
-    box.focus()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      swap(start, shown, latin)
+      forget()
+      taken = null
+    } else if (/^(Arrow|Home|End|Tab)/.test(e.key)) commit()
   }
 
   $effect(() => {
@@ -107,26 +150,28 @@
   <span class="line">
     <input bind:this={box} type="text" bind:value {placeholder} aria-label={label} lang="ta" spellcheck="false" autocomplete="off"
       onbeforeinput={beforeinput} onkeydown={keydown} onpointerdown={commit} onblur={commit} />
-    <button type="button" class="mode" aria-pressed={typing.tamil} title="Ctrl+Space: type in Tamil or English"
+    <button type="button" class="mode" aria-pressed={typing.tamil} title="Typing in {typing.tamil ? 'Tamil' : 'English'} (Ctrl+Space)"
       onpointerdown={(e) => e.preventDefault()} onclick={() => { commit(); setTamil(!typing.tamil); box.focus() }}>{typing.tamil ? 'அ' : 'A'}</button>
   </span>
-  {#if shown && choices.length}
-    <span class="choices" role="group" aria-label="Words that sound like this">
-      {#each [...choices, ...(choices.includes(shown) ? [] : [shown])] as word, i (word)}
-        <button type="button" class:first={i === 0} onpointerdown={(e) => e.preventDefault()} onclick={() => pick(word)}>{word}</button>
+  {#if choices.length}
+    <span class="choices" role="listbox" aria-label="Choices for {latin}">
+      {#each choices as c, i (i)}
+        <button type="button" role="option" aria-selected={i === at} onpointerdown={(e) => e.preventDefault()} onclick={() => pick(i)}>
+          <kbd>{i + 1}</kbd><span>{c.text}</span><em>{c.note}</em>
+        </button>
       {/each}
     </span>
   {/if}
 </span>
 
-<svelte:window onkeydown={(e) => { if (e.ctrlKey && e.code === 'Space' && document.activeElement === box) { e.preventDefault(); commit(); setTamil(!typing.tamil) } }} />
-
 <style>
-  .typing { flex: 1; min-width: 12rem; display: grid; gap: 0.35rem; }
-  .line { display: flex; gap: 0.35rem; }
+  .typing { position: relative; flex: 1; min-width: 14rem; display: block; }
+  .line { display: flex; gap: var(--s2); }
   input { flex: 1; min-width: 0; }
-  .mode { min-width: 2.6rem; padding: 0.2rem 0.5rem; font-weight: 700; }
-  .choices { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-  .choices button { min-height: 2rem; padding: 0.15rem 0.7rem; font-size: 0.95rem; }
-  .choices .first { border-color: var(--accent); font-weight: 700; }
+  .mode { width: var(--control); padding: 0; flex: none; }
+  .choices { position: absolute; z-index: 5; top: calc(100% + var(--s1)); left: 0; width: 17rem; display: grid; padding: var(--s1); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--float); }
+  .choices button { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 2rem; padding: 0 var(--s2); border: 0; background: transparent; font-weight: 500; text-align: left; justify-content: stretch; }
+  .choices button[aria-selected='true'] { background: var(--tint-strong); }
+  kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
+  em { font-style: normal; font-size: 0.75rem; color: var(--muted); }
 </style>

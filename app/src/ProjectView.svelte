@@ -76,16 +76,10 @@
 
   <section class="tray hero rise">
     <div class="plate">
-      <div class="ring" role="img" aria-label="{Math.round(share * 100)} percent checked">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="52" />
-          <circle class="done" cx="60" cy="60" r="52" pathLength="100" style="stroke-dashoffset: {100 - share * 100}" />
-        </svg>
-        <strong>{Math.round(share * 100)}%</strong>
-      </div>
       <div class="stack grow">
         <h1>{project.name}</h1>
-        <p>{project.checked.length} / {project.pages} பக்கங்கள் சரிபார்க்கப்பட்டன <small>pages checked. Your work is saved as you go.</small></p>
+        <p>{project.checked.length} / {project.pages} பக்கங்கள் சரிபார்க்கப்பட்டன ({Math.round(share * 100)}%) <small>pages checked. Your work is saved as you go.</small></p>
+        <Meter value={project.checked.length} max={project.pages} />
         <p class="path">{opened.path}</p>
         {#if next}
           <div>
@@ -114,7 +108,7 @@
 
   <div class="row title">
     <h2 class="grow">பகுதிகள் <small>Parts</small></h2>
-    <label class="field">ஒரு பகுதிக்கு <small>Pages per part</small>
+    <label class="field"><span>ஒரு பகுதிக்கு <small>Pages per part</small></span>
       <select value={project.part_size} onchange={resize}>
         {#each [...new Set([5, 10, 20, 50, project.part_size])].sort((a, b) => a - b) as n (n)}
           <option value={n}>{n}</option>
@@ -150,27 +144,19 @@
 </main>
 
 <style>
-  nav { margin-bottom: 1.4rem; }
-  .hero .plate { display: flex; flex-wrap: wrap; gap: 2.5rem; align-items: center; padding: 2rem 2.2rem; }
-  .ring { position: relative; width: 11rem; aspect-ratio: 1; display: grid; place-items: center; }
-  .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-  circle { fill: none; stroke: var(--shell); stroke-width: 11; }
-  circle.done { stroke: var(--grass); stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke-dashoffset 1.2s var(--ease); animation: draw 1.3s var(--ease) backwards 0.2s; }
-  @keyframes draw { from { stroke-dashoffset: 100; } }
-  .ring strong { font-size: 2rem; letter-spacing: -0.03em; }
-  .messages { margin-top: 1rem; }
-  .title { margin: 3rem 0 1.1rem; }
-  .parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
-  button.part { display: grid; gap: 0.55rem; width: 100%; height: 100%; padding: 1.1rem 1.2rem; border-radius: var(--r-md); border-color: var(--line); box-shadow: var(--shadow); text-align: left; justify-content: stretch; align-content: start; justify-items: stretch; }
-  button.part:hover:not(:disabled) { background: var(--panel); transform: translateY(-4px); box-shadow: var(--shadow-lift); }
+  nav { margin-bottom: var(--s4); }
+  .hero .stack { gap: var(--s3); }
+  .messages { margin-top: var(--s4); }
+  .title { margin: var(--s6) 0 var(--s3); }
+  .parts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+  button.part { display: grid; gap: var(--s2); width: 100%; height: 100%; padding: var(--s4); border-color: var(--line); text-align: left; justify-content: stretch; align-content: start; justify-items: stretch; }
   button.part.next { border-color: var(--accent); }
   button.part.done { background: var(--tint); }
   .top { display: flex; justify-content: space-between; align-items: center; color: var(--ink); }
-  .top :global(svg) { color: var(--accent); font-size: 1.3rem; }
-  .finish { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1rem; align-items: start; }
-  button.tile { gap: 0.9rem; border-radius: var(--r-lg); padding: 1.1rem 1.3rem; border-color: var(--line); box-shadow: var(--shadow); }
+  .top :global(svg) { color: var(--accent); font-size: 1.25rem; }
+  .finish { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+  button.tile { justify-content: flex-start; gap: var(--s3); padding: var(--s4) var(--s5); }
   @media (max-width: 860px) {
     .finish { grid-template-columns: 1fr; }
-    .hero .plate { gap: 1.2rem; padding: 1.4rem; }
   }
 </style>

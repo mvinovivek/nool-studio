@@ -21,6 +21,8 @@ pub struct PageText {
 #[derive(Serialize, Debug)]
 pub struct View {
     pub lines: Vec<Line>,
+    /// Whether a new paragraph or stanza begins at each line.
+    pub starts: Vec<bool>,
     pub accepted: Vec<String>,
     pub can_undo: bool,
 }
@@ -36,6 +38,12 @@ pub enum Edit {
     Add { after: usize, text: String },
     /// Say what a line is (verse, header ...).
     Role { line: usize, role: String },
+    /// Change how lines sit in the book: their kind, whether a paragraph starts there, how far in they are.
+    Format { lines: Vec<usize>, role: Option<String>, para: Option<bool>, indent: Option<i8> },
+    /// Swap a line with the one above or below.
+    Move { line: usize, up: bool },
+    /// Take lines out.
+    Remove { lines: Vec<usize> },
 }
 
 type Result<T> = std::result::Result<T, String>;
@@ -114,7 +122,7 @@ pub fn read(dir: &Path, page: u32) -> Result<Option<PageText>> {
 }
 
 pub fn view(dir: &Path, page: u32) -> Result<Option<View>> {
-    Ok(load(dir, page)?.map(|p| View { lines: p.lines, accepted: accepted(dir), can_undo: !snapshots(dir, page).is_empty() }))
+    Ok(load(dir, page)?.map(|p| View { starts: crate::export::starts(&p.lines), lines: p.lines, accepted: accepted(dir), can_undo: !snapshots(dir, page).is_empty() }))
 }
 
 fn plain(typed: &str) -> Vec<Word> {
@@ -157,6 +165,43 @@ fn apply(page: &mut PageText, edit: &Edit) -> Result<()> {
                 return Err("unknown kind of line".into());
             }
             page.lines.get_mut(*line).ok_or(gone)?.role = role.clone();
+        }
+        Edit::Format { lines, role, para, indent } => {
+            if role.as_ref().is_some_and(|r| !ROLES.contains(&r.as_str())) {
+                return Err("unknown kind of line".into());
+            }
+            for (n, &at) in lines.iter().enumerate() {
+                let line = page.lines.get_mut(at).ok_or(gone)?;
+                if let Some(role) = role {
+                    line.role = role.clone();
+                }
+                // "a paragraph starts here" is about the first chosen line; "join" is about all of them
+                if para.is_some_and(|p| !p || n == 0) {
+                    line.para = *para;
+                }
+                if let Some(by) = indent {
+                    // poems are printed from two steps in; see export.rs
+                    line.indent = (line.indent.max(2) as i16 + i16::from(*by)).clamp(2, 40) as u8;
+                }
+            }
+        }
+        Edit::Move { line, up } => {
+            let other = if *up { line.checked_sub(1) } else { line.checked_add(1) };
+            match other {
+                Some(other) if other < page.lines.len() && *line < page.lines.len() => page.lines.swap(*line, other),
+                _ => return Err("the line cannot move further".into()),
+            }
+        }
+        Edit::Remove { lines } => {
+            let mut at: Vec<usize> = lines.clone();
+            at.sort_unstable();
+            at.dedup();
+            if at.last().is_some_and(|&l| l >= page.lines.len()) {
+                return Err(gone.into());
+            }
+            for l in at.into_iter().rev() {
+                page.lines.remove(l);
+            }
         }
     }
     Ok(())

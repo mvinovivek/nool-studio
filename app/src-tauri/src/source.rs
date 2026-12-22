@@ -85,6 +85,7 @@ pub fn check_text(lex: &Lexicon, page: &str) -> Vec<Line> {
             role: String::new(),
             indent: if blank { 2 } else { 0 }, // a blank line starts a new paragraph
             cont: false,
+            para: None,
         });
         blank = false;
     }

@@ -3,7 +3,7 @@ import { cubicOut, expoOut } from 'svelte/easing'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export const enter = { y: 16, duration: calm ? 0 : 520, easing: expoOut }
+export const enter = { y: 0, duration: calm ? 0 : 150, easing: cubicOut }
 export const reveal = { duration: calm ? 0 : 320, easing: cubicOut }
 export const move = { duration: calm ? 0 : 420, easing: expoOut }
 export const smooth = calm ? 'auto' : 'smooth'

@@ -20,6 +20,7 @@
   import { reading } from './reading.svelte.js'
 
   let { project, part, onchange, onback } = $props()
+  invoke('tamil_words', { word: '' }).catch(() => {}) // the word list is ready before the first correction
 
   let range = $derived(parts(project)[part])
   let page = $state(untrack(() => project.current))
@@ -179,19 +180,20 @@
 
 <style>
   .viewer { height: 100vh; display: flex; flex-direction: column; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin: 0.8rem 1rem 0; padding: 0.5rem 0.6rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--panel); border-bottom: 1px solid var(--line); }
   .title { flex: 1; min-width: 10rem; font-weight: 700; line-height: 1.35; }
-  .cluster { display: flex; align-items: center; background: var(--shell); border-radius: 999px; padding: 0.15rem; }
-  .number { min-width: 2.2rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .bar { margin: 0.6rem 1rem 0; }
-  .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8rem; padding: 0.8rem 1rem 1rem; }
+  .cluster { display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+  .cluster button { --control: calc(2.75rem - 2px); }
+  .number { min-width: 2.5rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { margin: 0; border-radius: 0; }
+  .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .panes.single { grid-template-columns: minmax(0, 56rem); justify-content: center; }
-  .paper, .text { overflow: auto; border-radius: var(--r-lg); }
-  .paper { background: var(--shell); border: 1px solid var(--line); padding: 1.2rem; }
-  .text { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 0 1.3rem 2rem; }
-  .sheet { position: relative; margin: 0 auto; transition: width 0.45s var(--ease); }
-  img { display: block; width: 100%; border-radius: 0.4rem; box-shadow: var(--shadow-lift); background: #fff; }
-  .box { position: absolute; border: 2px solid #37791f; border-radius: 4px; background: #63b44326; pointer-events: none; transition: left 0.45s var(--ease), top 0.45s var(--ease), width 0.45s var(--ease), height 0.45s var(--ease); }
-  .waiting { display: flex; gap: 0.9rem; align-items: center; justify-content: center; padding: 4rem 1rem; color: var(--muted); }
+  .paper, .text { overflow: auto; }
+  .paper { background: var(--shell); border-right: 1px solid var(--line); padding: var(--s4); }
+  .text { background: var(--panel); padding: 0 var(--s4) var(--s7); }
+  .sheet { position: relative; margin: 0 auto; }
+  img { display: block; width: 100%; border: 1px solid var(--line-strong); background: #fff; }
+  .box { position: absolute; border: 2px solid #37791f; border-radius: 2px; background: #63b44326; pointer-events: none; }
+  .waiting { display: flex; gap: var(--s3); align-items: center; justify-content: center; padding: var(--s7) var(--s4); color: var(--muted); }
   .waiting :global(svg) { font-size: 2rem; color: var(--accent); }
 </style>

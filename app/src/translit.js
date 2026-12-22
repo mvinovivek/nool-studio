@@ -7,7 +7,7 @@ const vowels = [
   ['E', 'ஏ', 'ே'], ['O', 'ஓ', 'ோ'], ['a', 'அ', ''], ['i', 'இ', 'ி'], ['u', 'உ', 'ு'], ['e', 'எ', 'ெ'], ['o', 'ஒ', 'ொ'],
 ]
 const consonants = [
-  ['ksh', 'க்ஷ'], ['ndh', 'ந்த'], ['nth', 'ந்த'], ['ndr', 'ன்ற'], ['ng', 'ங்க'], ['nj', 'ஞ்ச'], ['ny', 'ஞ'], ['nd', 'ண்ட'],
+  ['n-', 'ந'], ['ksh', 'க்ஷ'], ['ndh', 'ந்த'], ['nth', 'ந்த'], ['ndr', 'ன்ற'], ['ng', 'ங்க'], ['nj', 'ஞ்ச'], ['ny', 'ஞ'], ['nd', 'ண்ட'],
   ['nr', 'ன்ற'], ['tr', 'ற்ற'], ['th', 'த'], ['dh', 'த'], ['ch', 'ச'], ['sh', 'ஷ'], ['zh', 'ழ'],
   ['k', 'க'], ['g', 'க'], ['c', 'ச'], ['s', 'ச'], ['S', 'ஸ'], ['j', 'ஜ'], ['t', 'ட'], ['T', 'ட'], ['d', 'ட'], ['D', 'ட'],
   ['N', 'ண'], ['n', 'ன'], ['p', 'ப'], ['b', 'ப'], ['f', 'ப'], ['m', 'ம'], ['y', 'ய'], ['r', 'ர'], ['R', 'ற'],
@@ -24,6 +24,13 @@ export function toTamil(typed) {
   let out = ''
   let open = false // the last thing written was a consonant still waiting for its vowel
   for (let i = 0; i < s.length; ) {
+    if (s[i] === '_') {
+      // keeps two letters apart: n_g is not ங்க
+      out += open ? pulli : ''
+      open = false
+      i += 1
+      continue
+    }
     const v = vowels.find(([t]) => s.startsWith(t, i))
     if (v) {
       out += open ? v[2] : v[1]

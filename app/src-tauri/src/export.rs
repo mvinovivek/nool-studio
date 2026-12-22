@@ -66,19 +66,23 @@ impl Builder {
         self.out.append(&mut self.notes);
     }
 
-    fn line(&mut self, l: &Line) {
+    /// Add a line. Says whether it begins a new paragraph, stanza or other block.
+    fn line(&mut self, l: &Line) -> bool {
         let text = text_of(l);
         let role = if l.role.is_empty() { "prose" } else { l.role.as_str() };
         if text.is_empty() || FURNITURE.contains(&role) {
-            return;
+            return false;
         }
         if role == "footnote" {
             self.notes.push(Block::Footnote { text });
-            return;
+            return false;
         }
         let verse = matches!(role, "verse" | "quote");
+        // is there a paragraph or stanza of this kind still open to add to?
+        let open = if verse { !self.verse.is_empty() && role == self.role } else { !self.para.is_empty() };
         let starts = match role {
             "heading" | "source" => true,
+            _ if l.para.is_some() => l.para == Some(true) || !open,
             _ if verse => role != self.role,
             _ => {
                 !self.verse.is_empty()
@@ -87,6 +91,8 @@ impl Builder {
                     || ((role == "anvaya") != (self.role == "anvaya"))
             }
         };
+        // at the top of a page a paragraph may carry on from the page before
+        let begins = starts || (!open && !self.role.is_empty());
         if starts {
             self.flush();
         }
@@ -103,7 +109,14 @@ impl Builder {
             },
             _ => self.para.push(text),
         }
+        begins
     }
+}
+
+/// For each line of a page, whether a new block begins at it: what the Layout screen draws.
+pub fn starts(lines: &[Line]) -> Vec<bool> {
+    let mut b = Builder::default();
+    lines.iter().map(|l| b.line(l)).collect()
 }
 
 /// Pages in book order to blocks. Paragraphs run across pages.
@@ -338,6 +351,21 @@ mod tests {
     fn line(role: &str, indent: u8, cont: bool, text: &str) -> Line {
         let words = text.split(' ').map(|t| Word { t: t.into(), ..Word::default() }).collect();
         Line { words, role: role.into(), indent, cont, ..Line::default() }
+    }
+
+    #[test]
+    fn the_proofreader_can_regroup_lines() {
+        let mut lines = vec![line("prose", 0, false, "ஒன்று"), line("prose", 1, false, "இரண்டு"), line("prose", 0, false, "மூன்று"),
+            line("verse", 2, false, "நான்கு"), line("verse", 2, false, "ஐந்து")];
+        assert_eq!(starts(&lines), [false, true, false, true, false]);
+        lines[1].para = Some(false);
+        lines[2].para = Some(true);
+        lines[4].para = Some(true);
+        assert_eq!(starts(&lines), [false, false, true, true, true]);
+        assert_eq!(blocks(&lines).len(), 4);
+        // prose told to join cannot join a verse
+        lines.push(Line { para: Some(false), ..line("prose", 0, false, "ஆறு") });
+        assert_eq!(starts(&lines)[5], true);
     }
 
     #[test]

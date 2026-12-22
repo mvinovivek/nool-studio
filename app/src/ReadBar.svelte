@@ -63,7 +63,7 @@
 {#if reading.error}<p class="error bar" role="alert"><Warning />{reading.error}</p>{/if}
 
 <style>
-  .bar { margin: 0.6rem 1rem 0; }
-  .reader { display: grid; gap: 0.15rem; font-size: 0.85rem; }
+  .bar { margin: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
+  .reader { display: flex; align-items: center; gap: var(--s2); font-weight: 600; font-size: 0.8rem; }
   .form { flex-basis: 100%; max-width: 40rem; max-height: 45vh; overflow: auto; }
 </style>

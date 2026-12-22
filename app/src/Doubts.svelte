@@ -87,8 +87,8 @@
 <style>
   .narrow { max-width: 50rem; }
   h1 { margin: 1rem 0 1.5rem; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
   strong { font-size: 1.2rem; }
-  form { margin-top: 0.8rem; }
+  form { margin-top: var(--s3); align-items: flex-start; }
   .plate .notice { margin-top: 0.8rem; }
 </style>

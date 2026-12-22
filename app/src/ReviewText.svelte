@@ -14,6 +14,9 @@
   import X from 'phosphor-svelte/lib/X'
   import { reveal, smooth } from './motion.js'
   import TamilInput from './TamilInput.svelte'
+  import LayoutText from './LayoutText.svelte'
+  import { pane } from './typing.svelte.js'
+  import { roles } from './roles.js'
 
   let { page, view, onview, onselect, busy = $bindable(false) } = $props()
 
@@ -31,11 +34,6 @@
   const doubtful = (w, l) => w.level > 0 && !accepted.has(tamil(w.t)) && !furniture.has(l.role)
   let doubts = $derived(view.lines.flatMap((l, line) => l.words.flatMap((w, word) => (doubtful(w, l) ? [{ line, word }] : []))))
 
-  const roles = [
-    ['prose', 'உரைநடை · Text'], ['verse', 'பாடல் · Verse'], ['gloss', 'உரை விளக்கம் · Commentary'], ['anvaya', 'அந்வயம் · Word order'],
-    ['quote', 'மேற்கோள் · Quotation'], ['source', 'மூலம் · Source'], ['heading', 'தலைப்பு · Heading'], ['footnote', 'அடிக்குறிப்பு · Footnote'],
-    ['header', 'பக்கத் தலைப்பு · Page header'], ['page_number', 'பக்க எண் · Page number'], ['noise', 'தேவையில்லை · Not text'],
-  ]
 
   const reasons = {
     'only the second reader saw this line': 'இந்த வரியை ஒரு வாசிப்பு மட்டுமே கண்டது',
@@ -106,6 +104,7 @@
 
   export function nextDoubt() {
     if (!doubts.length) return
+    pane.mode = 'correct'
     const after = doubts.find((d) => !open || d.line > open.line || (d.line === open.line && d.word > open.word)) ?? doubts[0]
     choose(after.line, after.word)
     document.getElementById(`line-${after.line}`)?.scrollIntoView({ behavior: smooth, block: 'center' })
@@ -114,6 +113,7 @@
   export const doubtCount = () => doubts.length
 
   function key(e) {
+    if (e.defaultPrevented) return
     if (e.key === 'F8') nextDoubt()
     else if ((e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.tagName !== 'INPUT') send('undo_text')
     else if (e.key === 'Escape') open = editing = null
@@ -125,10 +125,19 @@
 <svelte:window onkeydown={key} />
 
 <div class="tools">
-  <button class="primary" onclick={nextDoubt} disabled={!doubts.length}><MagnifyingGlass /><span>அடுத்த ஐயம் · Next doubtful word ({doubts.length}) <small>F8</small></span></button>
-  <button onclick={() => send('undo_text')} disabled={!view.can_undo}><ArrowUUpLeft /><span>செயல்தவிர் · Undo <small>Ctrl+Z</small></span></button>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected={pane.mode === 'correct'} onclick={() => (pane.mode = 'correct')}><span>சொற்கள் <small>Correct words</small></span></button>
+    <button role="tab" aria-selected={pane.mode === 'layout'} onclick={() => { open = editing = null; pane.mode = 'layout' }}><span>வடிவமைப்பு <small>Layout</small></span></button>
+  </div>
+  <span class="grow"></span>
+  <button class="primary" onclick={nextDoubt} disabled={!doubts.length}><MagnifyingGlass /><span>அடுத்த ஐயம் ({doubts.length}) <small>Next doubt · F8</small></span></button>
+  <button class="icon" onclick={() => send('undo_text')} disabled={!view.can_undo} aria-label="Undo" title="செயல்தவிர் · Undo (Ctrl+Z)"><ArrowUUpLeft /></button>
 </div>
 {#if error}<p class="error" role="alert"><Warning />{error}</p>{/if}
+
+{#if pane.mode === 'layout'}
+  <LayoutText {view} {send} {onselect} />
+{:else}
 
 <ol>
   {#each view.lines as l, line (line)}
@@ -145,8 +154,8 @@
               <span class="plain" title="Click to correct" onclick={() => choose(line, word)}>{w.t}</span>{' '}
             {/if}
           {/each}
-          <button class="pen quiet icon" onclick={() => editLine(line)} aria-label="Edit this line" title="Edit this line"><PencilSimple /></button>
-        </p>
+          </p>
+        <button class="pen quiet icon" onclick={() => editLine(line)} aria-label="Edit this line" title="Edit this line"><PencilSimple /></button>
       {/if}
 
       {#if open?.line === line && l.words[open.word]}
@@ -195,6 +204,8 @@
   </details>
 {/if}
 
+{/if}
+
 {#snippet lineForm()}
   <form class="row line" onsubmit={saveLine}>
     <TamilInput bind:value={draft} label={editing.add ? 'New line' : 'Line text'} focus />
@@ -205,35 +216,39 @@
 {/snippet}
 
 <style>
-  .tools button { min-height: 2.4rem; padding: 0.25rem 0.9rem; font-size: 0.82rem; }
-  .tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.5rem; background: var(--panel); padding: 1.1rem 0 0.8rem; border-bottom: 1px solid var(--line); }
-  ol { list-style: none; margin: 0.8rem 0 0; padding: 0; }
-  ol > li { position: relative; border-radius: var(--r-sm); padding: 0.1rem 2.5rem 0.1rem 0.4rem; transition: background-color 0.35s var(--ease); scroll-margin-block: 6rem; }
+  .tools { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); background: var(--panel); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; border: 1px solid var(--line-strong); border-radius: var(--r-md); overflow: hidden; }
+  .tabs button { --control: calc(2.75rem - 2px); border: 0; border-radius: 0; background: transparent; }
+  .tabs button[aria-selected='true'] { background: var(--tint-strong); }
+  ol { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+  ol > li { display: grid; grid-template-columns: minmax(0, 1fr) 2rem; column-gap: var(--s2); border-radius: var(--r-sm); padding: 0 var(--s2); scroll-margin-block: 6rem; }
+  ol > li > :global(*) { grid-column: 1 / -1; }
+  ol > li > p { grid-column: 1; }
   ol > li:hover { background: color-mix(in srgb, var(--tint) 55%, transparent); }
-  p { margin: 0.25rem 0; line-height: 2.15; font-size: 1.05rem; }
-  .plain { border-radius: 6px; cursor: text; }
-  .plain:hover { background: var(--tint); box-shadow: 0 0 0 1px var(--line); }
-  .word { display: inline; min-height: 0; padding: 0.05rem 0.25rem; border: 0; border-bottom: 3px solid; border-radius: 6px 6px 3px 3px; font-weight: 500; }
+  p { margin: var(--s1) 0; line-height: 2; font-size: 1.05rem; }
+  .plain { border-radius: 3px; cursor: text; }
+  .plain:hover { background: var(--tint-strong); }
+  .word { display: inline; min-height: 0; padding: 0 var(--s1); border: 0; border-bottom: 2px solid; border-radius: 3px; font-weight: 500; font-size: inherit; }
   .word.l1, .word.l1:hover:not(:disabled) { background: var(--doubt1); border-color: var(--doubt1-line); }
   .word.l2, .word.l2:hover:not(:disabled) { background: var(--doubt2); border-color: var(--doubt2-line); }
   .word.l3, .word.l3:hover:not(:disabled) { background: var(--doubt3); border-color: var(--doubt3-line); }
-  .word.current { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .pen { position: absolute; top: 0.55rem; right: 0.2rem; width: 2rem; min-height: 2rem; color: var(--muted); opacity: 0.45; }
+  .word.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+  ol > li > .pen { grid-column: 2; grid-row: 1; align-self: start; margin-top: var(--s2); width: 2rem; min-height: 2rem; color: var(--muted); opacity: 0.4; }
   li:hover .pen, .pen:focus-visible { opacity: 1; }
-  .decide { background: var(--shell); border: 1px solid var(--line); border-radius: var(--r-md); padding: 0.8rem 1rem; margin: 0.2rem 0 0.7rem; }
-  p.verse, p.quote { padding-left: 2rem; }
+  .decide { display: grid; gap: var(--s3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); padding: var(--s3); margin: var(--s1) 0 var(--s3); }
+  p.verse, p.quote { padding-left: var(--s6); }
   p.heading { font-weight: 700; text-align: center; }
   p.source { text-align: right; }
   p.footnote { font-size: 0.9rem; }
   li.furniture p { color: var(--muted); font-size: 0.85rem; }
-  .kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; margin: 0.4rem 0; }
-  .decide ul { margin: 0 0 0.6rem; padding-left: 1.1rem; font-size: 0.82rem; color: var(--muted); }
-  .row { margin: 0.4rem 0; }
+  .kind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 0.85rem; font-weight: 600; margin: var(--s1) 0 var(--s3); }
+  .decide ul { margin: 0; padding-left: var(--s4); font-size: 0.8rem; color: var(--muted); }
+  .row { margin: 0; }
   form.row { align-items: flex-start; }
+  .line { margin: var(--s2) 0; }
   .line :global(.typing) { flex-basis: 100%; }
   .line small { flex-basis: 100%; }
-  .add { font-size: 0.85rem; border-style: dashed; margin-bottom: 0.4rem; }
-  summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; margin-top: 1.2rem; font-weight: 600; font-size: 0.9rem; list-style: none; }
+  .add { justify-self: start; border-style: dashed; margin-bottom: var(--s2); }
+  summary { display: flex; align-items: center; gap: var(--s2); cursor: pointer; margin-top: var(--s5); font-weight: 600; font-size: 0.875rem; list-style: none; }
   details[open] summary :global(svg) { transform: rotate(180deg); }
-  summary :global(svg) { transition: transform 0.35s var(--ease); }
 </style>

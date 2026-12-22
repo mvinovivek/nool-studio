@@ -31,9 +31,8 @@
 <div class="key tray">
   <div class="plate stack">
     {#if has && !changing}
+      <div class="head"><span class="badge"><ShieldCheck /></span><p>Sarvam சாவி சேமிக்கப்பட்டுள்ளது <small>Sarvam key is saved</small></p></div>
       <div class="row">
-        <span class="badge"><ShieldCheck /></span>
-        <p class="grow">Sarvam சாவி சேமிக்கப்பட்டுள்ளது <small>Sarvam key is saved</small></p>
         <button onclick={() => (changing = true)}>மாற்று · Change</button>
         <button class="quiet" onclick={() => save('')}>நீக்கு · Remove</button>
       </div>
@@ -66,6 +65,7 @@
 
 <style>
   .key { width: 100%; text-align: left; }
+  .head { margin: 0; }
   summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 600; font-size: 0.85rem; list-style: none; }
   details ol, details p { font-size: 0.85rem; margin: 0.7rem 0 0; }
 </style>

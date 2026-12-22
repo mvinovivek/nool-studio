@@ -56,18 +56,42 @@ before pressing **Read them**; the choice is remembered. It affects only pages n
 
 ## Typing in Tamil
 Every box for correcting text types Tamil from English letters, by sound: `amma` gives அம்மா, `nandri` நன்றி,
-`thamizh` தமிழ். Press **Space** or **Enter** and the likeliest word is taken; other spellings are on buttons below.
-**Backspace** straight after gives exactly what you typed. The **அ / A** button (Ctrl+Space) switches between
+`thamizh` தமிழ். A numbered list of choices opens under the box, as in Google's Tamil typing:
+
+- **Space** or **Enter** takes the highlighted choice (the first, unless you move);
+- **Up / Down** or the number keys **1-9** pick another;
+- **as typed** is the exact spelling of your letters, so you can type any word, known to the app or not;
+- **Esc** keeps the English letters;
+- **Backspace** straight after gives the spelling as typed.
+
+A choice you pick is offered first the next time you type the same letters. The **அ / A** button (Ctrl+Space) switches between
 Tamil and English. Where two spellings are both common (`muruga`: முருக or முருகா), type `aa` for the long
-vowel or pick the button. A Tamil keyboard set up in Windows works as usual.
+vowel or pick from the list. A Tamil keyboard set up in Windows works as usual.
 
 | Sound | Type |
 |---|---|
 | long vowels | `aa ee oo`, or `A I U E O` |
 | ண ள ற | `N L R` (usually not needed) |
 | ழ ஞ ஷ ஸ | `zh` `ny` `sh` `S` |
+| ந in the middle of a word | `n-` |
+| keep two letters apart | `_` (`n_g` is not ங்க) |
 
 To correct any word, marked or not, click it. The pencil at the end of a line edits the whole line.
+
+## Arrange paragraphs and verses
+On the text side choose **வடிவமைப்பு · Layout**. Each box is one paragraph (or stanza) in the finished book.
+Click a line, or Shift+click for several, then:
+
+| Button | What it does |
+|---|---|
+| Kind | Text, verse, commentary, heading, footnote, page header and so on |
+| New paragraph | A new paragraph or stanza starts at this line |
+| Join above | These lines continue the paragraph above |
+| Indent | Moves verse lines in or out |
+| Arrows | Moves a line up or down |
+| Bin | Deletes lines |
+
+**Ctrl+Z** undoes any of these.
 
 ## Check a part
 The scanned page is on the left and its text on the right. The green box on the page shows the line you are on.

@@ -122,10 +122,9 @@
           {#each [5, 10, 20, 50] as n (n)}
             <button type="button" class:on={size === n} aria-pressed={size === n} onclick={() => (size = n)}>{n}</button>
           {/each}
-          <i style="transform: translateX({[5, 10, 20, 50].indexOf(size) * 100}%)"></i>
         </div>
         <div class="head keep"><span class="badge"><FolderSimple /></span><h2>எங்கே சேமிக்க வேண்டும்? <small>Where to keep it. A new folder with the project's name is made here.</small></h2></div>
-        <div class="row"><p class="path grow">{location}</p><button type="button" onclick={chooseLocation}>மாற்று <small>Change</small></button></div>
+        <div class="row"><p class="path grow">{location}</p><button type="button" onclick={chooseLocation}><span>மாற்று <small>Change</small></span></button></div>
       </div>
     </section>
 
@@ -140,19 +139,18 @@
 </main>
 
 <style>
-  .narrow { max-width: 46rem; }
-  h1 { margin: 1rem 0 1.8rem; }
-  .choices { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
-  legend { margin-bottom: 0.7rem; font-weight: 700; padding: 0; }
-  .choice { align-items: flex-start; gap: 0.9rem; border-radius: var(--r-lg); padding: 1.2rem; }
-  .choice .tick { color: var(--accent); font-size: 1.4rem; opacity: 0; transform: scale(0.4); transition: opacity 0.35s var(--ease), transform 0.45s var(--ease); }
-  .choice.chosen .tick { opacity: 1; transform: none; }
-  .name { gap: 0.3rem; font-weight: 700; }
+  .narrow { max-width: 44rem; }
+  h1 { margin: var(--s3) 0 var(--s5); }
+  .choices { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+  legend { margin-bottom: var(--s3); font-weight: 700; padding: 0; }
+  .choice { justify-content: flex-start; align-items: flex-start; gap: var(--s3); padding: var(--s4); }
+  .choice .tick { color: var(--accent); font-size: 1.25rem; opacity: 0; }
+  .choice.chosen .tick { opacity: 1; }
+  .name { gap: var(--s1); font-weight: 700; }
   .head { margin: 0; }
-  .keep { margin-top: 0.6rem; }
-  .segments { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--shell); border-radius: 999px; padding: 0.3rem; max-width: 22rem; }
-  .segments button { position: relative; z-index: 1; background: transparent; border: 0; }
-  .segments button.on { color: var(--on-accent); }
-  .segments i { position: absolute; top: 0.3rem; bottom: 0.3rem; left: 0.3rem; width: calc((100% - 0.6rem) / 4); border-radius: 999px; background: var(--accent); transition: transform 0.5s var(--ease); }
+  .keep { margin-top: var(--s2); }
+  .segments { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 20rem; border: 1px solid var(--line-strong); border-radius: var(--r-md); overflow: hidden; }
+  .segments button { --control: calc(2.75rem - 2px); border: 0; border-radius: 0; background: transparent; }
+  .segments button.on, .segments button.on:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
   @media (max-width: 640px) { .choices { grid-template-columns: 1fr; } }
 </style>

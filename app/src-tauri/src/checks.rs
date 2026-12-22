@@ -41,6 +41,9 @@ pub struct Line {
     /// The end of the line above, printed on a line of its own.
     #[serde(default)]
     pub cont: bool,
+    /// The proofreader's choice: does a new paragraph or stanza start here? None leaves it to the layout rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub para: Option<bool>,
 }
 
 static BROKEN: LazyLock<Regex> = LazyLock::new(|| {
