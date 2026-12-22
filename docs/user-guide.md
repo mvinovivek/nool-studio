@@ -87,6 +87,7 @@ Click a line, or Shift+click for several, then:
 | Stanza | The chosen lines are one stanza and keep their line endings |
 | Split every N | Cuts the chosen lines into stanzas of N lines |
 | Paragraph | The chosen lines run together as one paragraph |
+| Split line | Select one line, press it, then click the word the new line should start with (also **New line from here** when correcting a word) |
 | Kind | Text, verse, commentary, heading, footnote, page header and so on |
 | Join above | These lines continue the paragraph above |
 | Indent | Moves verse lines in or out |

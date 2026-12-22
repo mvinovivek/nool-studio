@@ -39,7 +39,7 @@
     {#if busy}<p class="notice good" role="status"><CircleNotch class="spin" />{t('உருவாக்கப்படுகிறது…', 'Making the file…')}</p>{/if}
     {#if made}
       <p class="notice good" role="status"><CheckCircle weight="fill" /><span class="grow path">{t('சேமிக்கப்பட்டது:', 'Saved:')} {made}</span>
-        <button onclick={() => invoke('show_folder').catch((e) => (error = String(e)))}><FolderOpen />{t('கோப்புறை', 'Show folder')}</button></p>
+        <button onclick={() => invoke('show_folder', { file: made }).catch((e) => (error = String(e)))}><FolderOpen />{t('கோப்புறை', 'Show folder')}</button></p>
     {/if}
     {#if error}<p class="error" role="alert"><Warning />{error}</p>{/if}
     <small>{t('பக்கத் தலைப்புகளும் எண்களும் சேரா. சில பக்கங்கள் சரிபார்க்கப்படாவிட்டால் கோப்பு வரைவு எனக் குறிக்கும்.', 'Headers and page numbers are left out. If some pages are not checked, the file says it is a draft.')}</small>

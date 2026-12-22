@@ -5,6 +5,7 @@
   import ArrowRight from 'phosphor-svelte/lib/ArrowRight'
   import ArrowUUpLeft from 'phosphor-svelte/lib/ArrowUUpLeft'
   import Trash from 'phosphor-svelte/lib/Trash'
+  import Scissors from 'phosphor-svelte/lib/Scissors'
   import CaretDown from 'phosphor-svelte/lib/CaretDown'
   import Check from 'phosphor-svelte/lib/Check'
   import CheckCircle from 'phosphor-svelte/lib/CheckCircle'
@@ -85,6 +86,10 @@
   async function decide(text) {
     const at = open
     if (await send('edit_text', { edit: { kind: 'word', ...at, text } })) open = null
+  }
+
+  async function splitHere() {
+    if (await send('edit_text', { edit: { kind: 'split', ...open } })) open = null
   }
 
   async function everywhere() {
@@ -177,6 +182,7 @@
             <TamilInput bind:value={typed} label={t('சரியான சொல்', 'Correct word')} focus />
             <button>{t('திருத்து', 'Change')}</button>
             <button type="button" onclick={() => decide('')}><Trash />{t('சொல்லை நீக்கு', 'Delete word')}</button>
+            {#if open.word > 0}<button type="button" onclick={splitHere} title={t('இந்தச் சொல்லும் பின்னுள்ளவையும் புதிய வரிக்குச் செல்லும்', 'This word and those after it move to a new line')}><Scissors />{t('இங்கிருந்து புதிய வரி', 'New line from here')}</button>{/if}
             <button type="button" class="quiet" onclick={() => (open = null)}><X />{t('மூடு', 'Close')}</button>
           </form>
         </div>

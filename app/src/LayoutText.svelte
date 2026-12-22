@@ -10,12 +10,14 @@
   import Trash from 'phosphor-svelte/lib/Trash'
   import MagicWand from 'phosphor-svelte/lib/MagicWand'
   import Rows from 'phosphor-svelte/lib/Rows'
+  import Scissors from 'phosphor-svelte/lib/Scissors'
   import { roles, roleName } from './roles.js'
   import { settings, set, t } from './settings.svelte.js'
 
   let { view, send, onselect } = $props()
 
   let chosen = $state([])
+  let cutting = $state(false) // the chosen line shows its words, to pick where the new line starts
   let anchor = null
   const left = new Set(['header', 'page_number', 'noise'])
   const apart = (l) => left.has(l.role) || l.role === 'footnote'
@@ -38,6 +40,7 @@
   let poem = $derived(picked.length > 0 && picked.every((i) => ['verse', 'quote'].includes(view.lines[i].role)))
 
   function choose(i, e) {
+    cutting = false
     if (e.shiftKey && anchor !== null) {
       const [a, b] = [Math.min(anchor, i), Math.max(anchor, i)]
       chosen = Array.from({ length: b - a + 1 }, (_, n) => a + n)
@@ -53,6 +56,10 @@
   const group = (keep, size = 0) => send('edit_text', { edit: { kind: 'group', lines: picked, keep, size } })
 
   const find = () => send('edit_text', { edit: { kind: 'find', lines: picked } })
+
+  async function split(word) {
+    if (await send('edit_text', { edit: { kind: 'split', line: one, word } })) cutting = false
+  }
 
   async function move(up) {
     const line = one
@@ -79,6 +86,7 @@
       </select>
     </span>
     <button disabled={!picked.length} onclick={() => group(false)} title={t('தேர்ந்த வரிகள் தொடர்ந்து ஓடும் ஒரு பத்தி', 'The chosen lines flow as one paragraph')}><Paragraph />{t('பத்தி', 'Paragraph')}</button>
+    <button aria-pressed={cutting} disabled={one === null || view.lines[one].words.length < 2} onclick={() => (cutting = !cutting)} title={t('ஒரு வரியை இரண்டாகப் பிரி', 'Break one line into two')}><Scissors />{t('வரியைப் பிரி', 'Split line')}</button>
     <button disabled={!picked.length} onclick={() => format({ para: false })} title={t('மேலுள்ள பத்தியுடன் இணை', 'Join the chosen lines to the block above')}><ArrowsMerge />{t('மேலே இணை', 'Join above')}</button>
   </span>
   <span class="icons">
@@ -101,10 +109,17 @@
     <div>
       {#each g.lines as i (i)}
         {@const l = view.lines[i]}
-        <button class="row-line" aria-pressed={picked.includes(i)} onclick={(e) => choose(i, e)}
-          style:padding-left={g.role === 'verse' || g.role === 'quote' ? `${0.75 + Math.max(l.indent - 2, 0) * 0.75}rem` : null}>
-          {l.words.map((w) => w.t).join(' ')}
-        </button>
+        {#if cutting && one === i}
+          <p class="cut" role="group" aria-label={t('புதிய வரி தொடங்கும் சொல்', 'Word that starts the new line')}>
+            <small>{t('புதிய வரி எந்தச் சொல்லில் தொடங்க வேண்டும்?', 'Click the word the new line should start with')}</small>
+            {#each l.words as w, n (n)}<button disabled={n === 0} onclick={() => split(n)}>{w.t}</button>{/each}
+          </p>
+        {:else}
+          <button class="row-line" aria-pressed={picked.includes(i)} onclick={(e) => choose(i, e)}
+            style:padding-left={g.role === 'verse' || g.role === 'quote' ? `${0.75 + Math.max(l.indent - 2, 0) * 0.75}rem` : null}>
+            {l.words.map((w) => w.t).join(' ')}
+          </button>
+        {/if}
       {/each}
     </div>
   </section>
@@ -124,6 +139,11 @@
   section > div { border: 1px solid var(--line-strong); border-radius: var(--r-md); padding: var(--s1); }
   .row-line { display: block; width: 100%; min-height: 0; border: 0; border-radius: var(--s1); background: transparent; padding: var(--s1) var(--s3); font-weight: 400; line-height: 1.9; text-align: left; }
   .row-line[aria-pressed='true'] { background: var(--tint-strong); }
+  .cut { display: flex; flex-wrap: wrap; gap: var(--s1); margin: 0; padding: var(--s2) var(--s3); background: var(--tint); border-radius: var(--s1); }
+  .cut small { flex-basis: 100%; }
+  .cut button { min-height: 2rem; padding: 0 var(--s2); font-weight: 400; }
+  .cut button:disabled { opacity: 1; border-color: transparent; background: transparent; }
+  .makes button[aria-pressed='true'] { background: var(--tint-strong); border-color: var(--accent); }
   .left > div { border-style: dashed; }
   .left, .left .row-line { color: var(--muted); }
 </style>

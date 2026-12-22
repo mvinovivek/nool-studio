@@ -251,9 +251,12 @@ fn settle_word(current: State<'_, Current>, word: String, to: Option<String>) ->
 }
 
 #[tauri::command]
-fn show_folder(current: State<'_, Current>) -> Result<()> {
+async fn show_folder(current: State<'_, Current>, file: Option<PathBuf>) -> Result<()> {
     let (dir, _) = open_dir(&current)?;
-    std::process::Command::new("explorer").arg(dir).spawn().map(|_| ()).map_err(|e| e.to_string())
+    // a file the app has just made, or else the project file, is shown selected in its folder
+    let show = file.filter(|f| f.starts_with(&dir) && f.is_file()).unwrap_or_else(|| dir.join("project.json"));
+    // asks the running Explorer to open the folder, rather than starting another explorer.exe
+    blocking(move || tauri_plugin_opener::reveal_item_in_dir(&show).map_err(|e| e.to_string())).await
 }
 
 /// The OCR engines, and the switch that stops a run.

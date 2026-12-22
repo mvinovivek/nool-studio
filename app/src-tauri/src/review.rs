@@ -47,6 +47,8 @@ pub enum Edit {
     Group { lines: Vec<usize>, keep: bool, size: usize },
     /// Cut the chosen lines into stanzas where the page shows it: after a verse number, or else at wider gaps.
     Find { lines: Vec<usize> },
+    /// Start a new line at this word; it and the rest move down, in the same stanza.
+    Split { line: usize, word: usize },
     /// Take lines out.
     Remove { lines: Vec<usize> },
 }
@@ -187,7 +189,7 @@ fn find_stanzas(lines: &[Line], at: &[usize], after: usize) -> Option<Vec<bool>>
     }
     let middle = |l: usize| (lines[l].rect[1] + lines[l].rect[3]) / 2.0;
     let apart: Vec<f32> = at.windows(2).map(|w| middle(w[1]) - middle(w[0])).collect();
-    let mut sorted = apart.clone();
+    let mut sorted: Vec<f32> = apart.iter().copied().filter(|&d| d > 1.0).collect();
     sorted.sort_by(f32::total_cmp);
     // the usual distance inside a stanza: short stanzas make wide gaps common, so look low
     let usual = *sorted.get(sorted.len() / 4)?;
@@ -261,6 +263,21 @@ fn apply(page: &mut PageText, edit: &Edit) -> Result<()> {
             let starts = find_stanzas(&page.lines, &at, after)
                 .ok_or("No verse numbers or wider gaps in these lines. Select one verse at a time and press Stanza.")?;
             arrange(page, &at, after, true, &starts);
+        }
+        Edit::Split { line, word } => {
+            let held = page.lines.get_mut(*line).ok_or(gone)?;
+            if *word == 0 || *word >= held.words.len() {
+                return Err("choose a word after the first one".into());
+            }
+            let mut rest = held.clone();
+            rest.words = held.words.split_off(*word);
+            (rest.cont, rest.para) = (false, Some(false));
+            // both halves are on the same printed line: share its width by their length
+            let letters = |words: &[Word]| words.iter().map(|w| w.t.chars().count() + 1).sum::<usize>() as f32;
+            let share = letters(&held.words) / (letters(&held.words) + letters(&rest.words));
+            let cut = held.rect[0] + (held.rect[2] - held.rect[0]) * share;
+            (held.rect[2], rest.rect[0]) = (cut, cut);
+            page.lines.insert(line + 1, rest);
         }
         Edit::Move { line, up } => {
             let other = if *up { line.checked_sub(1) } else { line.checked_add(1) };
@@ -389,6 +406,19 @@ pub fn undo(dir: &Path, page: u32) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_line_splits_at_a_word() {
+        use super::*;
+        let mut page = PageText { format: 1, lines: vec![Line { rect: [0.0, 0.0, 100.0, 10.0], words: plain("ஒன்று இரண்டு மூன்று"), role: "verse".into(), ..Line::default() }] };
+        assert!(apply(&mut page, &Edit::Split { line: 0, word: 0 }).is_err());
+        apply(&mut page, &Edit::Split { line: 0, word: 2 }).unwrap();
+        let text: Vec<String> = page.lines.iter().map(|l| l.words.iter().map(|w| w.t.as_str()).collect::<Vec<_>>().join(" ")).collect();
+        assert_eq!(text, ["ஒன்று இரண்டு", "மூன்று"]);
+        assert_eq!((page.lines[1].role.as_str(), page.lines[1].para), ("verse", Some(false)));
+        assert_eq!(crate::export::starts(&page.lines), [true, false]);
+        assert!(page.lines[0].rect[2] == page.lines[1].rect[0]);
+    }
+
     #[test]
     fn stanzas_are_found_by_gaps_and_numbers() {
         use super::*;
