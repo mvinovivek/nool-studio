@@ -87,6 +87,8 @@ A project with text and no scan skips 1 to 3 and checks the dictionary and sandh
 - Footnotes wait until the poem ends, so they never cut it. A note's lines are joined where they fill the width.
 - From a numbered title to a line ending in "(1)" is verse. A stanza begins at a wider gap, or after a line
   that has a refrain at the right margin.
+- A song cut by the end of a part is known by its margins: prose begins and ends line after line at the same ones.
+  Reading in parts of 5, 7 or 10 pages gave the same result as all 50 at once.
 - A page without these lines is handled as before.
 
 Tried on Thiruppugazh with commentary, vol. 4, pages 401-450, with Google Docs text (2026-12-29): a mark was

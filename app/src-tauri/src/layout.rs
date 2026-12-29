@@ -105,15 +105,34 @@ fn furniture(pages: &mut [Page]) {
     }
 }
 
+/// A line of running text: page, line, starts far to the right, ends short of the right margin.
+type Placed = (usize, usize, bool, bool);
+
+/// In prose, line after line begins and ends at the same margins. In verse the lines end short, or are set in
+/// by turns, whatever the metre.
+fn like_verse(pages: &[Page], lines: &[Placed]) -> bool {
+    let indent = |l: &Placed| pages[l.0].lines[l.1].indent;
+    let block = lines.windows(2).filter(|w| w[0].0 == w[1].0 && !w[0].3 && !w[1].3 && indent(&w[0]) == indent(&w[1])).count();
+    lines.len() >= 3 && block * 5 < lines.len()
+}
+
 /// Lines of songs that are printed as a numbered title, the verse, and its number in brackets at the end.
-fn songs(pages: &[Page], body: &[(usize, usize, bool, bool)], texts: &[String]) -> Vec<bool> {
+/// The pages may begin or end inside a song, because a book is read in parts.
+fn songs(pages: &[Page], body: &[Placed], texts: &[String]) -> Vec<bool> {
     let title = |n: usize| pages[body[n].0].lines[body[n].1].role == "heading" && (TITLE.is_match(&texts[n]) || BARE_TITLE.is_match(&texts[n]));
     let mut song = vec![false; body.len()];
-    for n in (0..body.len()).filter(|&n| title(n)) {
+    let starts = std::iter::once(0).filter(|_| !body.is_empty() && !title(0)).chain((0..body.len()).filter(|&n| title(n)).map(|n| n + 1));
+    for from in starts.collect::<Vec<_>>() {
         // the longest song fits in this many lines; commentary has its own rule below
-        let within = (n + 1..body.len().min(n + 90)).take_while(|&m| !title(m) && !OPENER.is_match(&texts[m]));
-        if let Some(end) = within.into_iter().find(|&m| CLOSES.is_match(&texts[m])) {
-            song[n + 1..=end].fill(true);
+        let stop = body.len().min(from + 90);
+        let to = (from..stop).find(|&m| title(m) || OPENER.is_match(&texts[m]));
+        let end = match (from..to.unwrap_or(stop)).find(|&m| CLOSES.is_match(&texts[m])) {
+            Some(end) => end + 1,
+            None if to.is_none() && stop == body.len() && from > 0 => stop, // it goes on in the next part
+            None => continue,
+        };
+        if like_verse(pages, &body[from..end]) {
+            song[from..end].fill(true);
         }
     }
     song
@@ -121,7 +140,7 @@ fn songs(pages: &[Page], body: &[(usize, usize, bool, bool)], texts: &[String]) 
 
 /// Begin a new stanza of a song at each wider gap, and at the top of a page if the stanza before it was complete.
 /// Where only the last line of a stanza has a refrain at the right margin, the refrain ends the stanza too.
-fn stanzas(pages: &mut [Page], body: &[(usize, usize, bool, bool)], song: &[bool]) {
+fn stanzas(pages: &mut [Page], body: &[Placed], song: &[bool]) {
     let level = |pages: &[Page], n: usize| pages[body[n].0].rules.level(&pages[body[n].0].lines[body[n].1].rect);
     let mut n = 0;
     while n < body.len() {
@@ -143,6 +162,13 @@ fn stanzas(pages: &mut [Page], body: &[(usize, usize, bool, bool)], song: &[bool
                     let l = &mut pages[body[m].0].lines[body[m].1];
                     (l.para, l.cont) = (Some(true), false);
                 }
+            }
+        }
+        if n == 0 && song[0] {
+            // the part begins inside a song: with a whole stanza, unless the first is shorter than the next
+            let begins: Vec<usize> = (1..end).filter(|&m| pages[body[m].0].lines[body[m].1].para == Some(true)).chain([end]).collect();
+            if begins.len() > 1 && begins[0] >= begins[1] - begins[0] {
+                pages[body[0].0].lines[body[0].1].para = Some(true);
             }
         }
         n = end;
@@ -185,7 +211,7 @@ pub fn annotate(pages: &mut [Page]) {
     furniture(pages);
 
     // (page, line) of every line of running text, with whether it starts far right and whether it ends short
-    let mut body: Vec<(usize, usize, bool, bool)> = Vec::new();
+    let mut body: Vec<Placed> = Vec::new();
     for (pi, p) in pages.iter_mut().enumerate() {
         let free: Vec<usize> = (0..p.lines.len()).filter(|&i| p.lines[i].role.is_empty()).collect();
         if free.is_empty() {
@@ -316,6 +342,30 @@ mod tests {
         assert!(!["(அந்தமும் இலாத) முடிவு", "(விரக அன்புடன்) காம", "(குதிகொண்டவே) உள்ளம்"].iter().any(|s| OPENER.is_match(s)));
         assert!(["திருப்.(தொ.4) 26", "திருப்.தொ.4) 17"].iter().all(|s| SHEET.is_match(s)));
         assert!(!SHEET.is_match("திருத்தொண்டர் புராணம் 26"));
+    }
+
+    /// A book is read a few pages at a time, and a song may cross from one part to the next.
+    #[test]
+    fn a_song_cut_by_the_end_of_a_part() {
+        let at = |x0: f32, x1: f32, y: f32, text: &str| Line { rect: [x0, y, x1, y + 80.0], ..line(y, text) };
+        let page = |lines| vec![Page { number: 1, width: 2400.0, height: 3800.0, markdown: String::new(),
+            rules: Rules { header: Some(200.0), ..Rules::default() }, lines }];
+        let stanzas = |y: f32, end: &str| (0..4).flat_map(|n| {
+            let y = y + n as f32 * 220.0;
+            [at(400.0, 1600.0, y, "இரத மாத தேனூற"), at(580.0, 2220.0, y + 90.0, if n == 3 { end } else { "லாத முலைமீதே-" })]
+        }).collect::<Vec<_>>();
+        let mut first = page([vec![at(900.0, 1700.0, 300.0, "769. மாயை கழல")], stanzas(450.0, "லாத கரையேற-")].concat());
+        annotate(&mut first);
+        assert!(first[0].lines[1..].iter().all(|l| l.role == "verse"), "{:?}", first[0].lines);
+        let prose = |y: f32| (0..6).map(|n| at(220.0, 2160.0, y + n as f32 * 90.0, "சுவை நிரம்பிய தேன் போல ஊறும் வாயிதழ்")).collect::<Vec<_>>();
+        let mut second = page([stanzas(300.0, "லாத பெருமாளே. (2)"), prose(1400.0)].concat());
+        annotate(&mut second);
+        let verse = second[0].lines.iter().filter(|l| l.role == "verse").count();
+        assert_eq!((verse, second[0].lines[0].para), (8, Some(true)), "{:?}", second[0].lines);
+        // a numbered chapter of prose is not a song, even if a paragraph ends in a number
+        let mut chapter = page([vec![at(900.0, 1500.0, 300.0, "5. முன்னுரை")], prose(450.0), vec![at(220.0, 900.0, 1000.0, "என்பர். (3)")]].concat());
+        annotate(&mut chapter);
+        assert!(chapter[0].lines[1..].iter().all(|l| l.role == "prose"), "{:?}", chapter[0].lines);
     }
 
     /// Lines evenly spaced: only the refrains show where stanzas end. The title is a bare number.
