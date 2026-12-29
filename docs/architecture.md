@@ -85,11 +85,14 @@ A project with text and no scan skips 1 to 3 and checks the dictionary and sandh
 - `*`, `+`, `++`, `x`, `O` before a footnote are taken from the readers on this computer when the text lost them.
   Marks inside the verse are not restored.
 - Footnotes wait until the poem ends, so they never cut it. A note's lines are joined where they fill the width.
-- From a numbered title to a line ending in "(1)" is verse; wider gaps begin a stanza.
+- From a numbered title to a line ending in "(1)" is verse. A stanza begins at a wider gap, or after a line
+  that has a refrain at the right margin.
 - A page without these lines is handled as before.
 
 Tried on Thiruppugazh with commentary, vol. 4, pages 401-450, with Google Docs text (2026-12-29): a mark was
 found for the first note on all 40 pages with footnotes (sometimes the wrong one, `*` for `+`), and all 23 titled verses were recognised. Before, none were.
+Pages 251-300, not seen while the rules were written: 20 of 21 verses at first, 21 after four fixes. Tesseract's own
+reading stood in for the text there, so that run says nothing about spelling.
 
 ## Rules that protect work and money
 - A file is written beside the old one, flushed, then renamed over it.

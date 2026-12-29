@@ -8,18 +8,20 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 static TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^\\W{0,2}\\d{1,3}(?:\\s*\\.|-\\d{1,2}\\.?)\\s*[\u{b80}-\u{bff}]").expect("pattern"));
-static OPENER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^\\(\\s*(அந்|(?:பொ|சு|கு|வி)(?:\\s+உ|\\s*[^\\s\u{b80}-\u{bff}]))").expect("pattern"));
+static OPENER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^\\(\\s*((?:அந்|பொ|சு|கு|வி)(?:\\s+உ|\\s*[^\\s\u{b80}-\u{bff}]))").expect("pattern"));
 static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new("[\u{b80}-\u{bff}]{3,}").expect("pattern"));
 static BARE_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\W*\d{1,4}\W*$").expect("pattern"));
 static ENDS_IN_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d\W*$").expect("pattern"));
 static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[-–—]").expect("pattern"));
 static QUOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^\s*["'‘“]"#).expect("pattern"));
+/// A song that has only its number for a title.
+static BARE_TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{2,4}\.?$").expect("pattern"));
 /// A verse number closing a song: "பெருமாளே. (12)".
 static CLOSES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\u{b80}-\u{bff}]\W*\(\s*\d{1,3}\s*\)\W*$").expect("pattern"));
 /// One to four words and nothing else.
 static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\u{b80}-\u{bff}]+( [\u{b80}-\u{bff}]+){0,3}$").expect("pattern"));
 /// The printer's mark at the foot of every sixteenth page: short title, volume, sheet number.
-static SHEET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\S+\s*\(\s*தொ[^)]*\)\s*\d{1,3}\W*$").expect("pattern"));
+static SHEET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\S{2,8}?\s*\(?\s*தொ\W*\d{1,2}\)?\s*\d{1,3}\W*$").expect("pattern"));
 static MARKED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*([*+†‡※x]{1,3}|\d{1,2}|O)(\s|$|[^\d.\-])").expect("pattern"));
 static HEADS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#+\s*(.+)$").expect("pattern"));
 static NOTES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\[\^\d+\]:\s*(.+)$").expect("pattern"));
@@ -88,6 +90,10 @@ fn furniture(pages: &mut [Page]) {
         }
         for l in p.lines.iter_mut().filter(|l| at_top(l, height) && l.role.is_empty()) {
             let s = text_of(l);
+            let middle = ((l.rect[0] + l.rect[2]) / 2.0 - width / 2.0).abs() < 0.2 * width;
+            if printed && middle && BARE_TITLE.is_match(&s) {
+                continue; // below the header line a number is not the page's: see BARE_TITLE
+            }
             if !printed && is_header(&s) {
                 l.role = "header".into();
             } else if BARE_NUMBER.is_match(&s) && l.rect[2] - l.rect[0] > 0.02 * width {
@@ -101,7 +107,7 @@ fn furniture(pages: &mut [Page]) {
 
 /// Lines of songs that are printed as a numbered title, the verse, and its number in brackets at the end.
 fn songs(pages: &[Page], body: &[(usize, usize, bool, bool)], texts: &[String]) -> Vec<bool> {
-    let title = |n: usize| pages[body[n].0].lines[body[n].1].role == "heading" && TITLE.is_match(&texts[n]);
+    let title = |n: usize| pages[body[n].0].lines[body[n].1].role == "heading" && (TITLE.is_match(&texts[n]) || BARE_TITLE.is_match(&texts[n]));
     let mut song = vec![false; body.len()];
     for n in (0..body.len()).filter(|&n| title(n)) {
         // the longest song fits in this many lines; commentary has its own rule below
@@ -114,6 +120,7 @@ fn songs(pages: &[Page], body: &[(usize, usize, bool, bool)], texts: &[String]) 
 }
 
 /// Begin a new stanza of a song at each wider gap, and at the top of a page if the stanza before it was complete.
+/// Where only the last line of a stanza has a refrain at the right margin, the refrain ends the stanza too.
 fn stanzas(pages: &mut [Page], body: &[(usize, usize, bool, bool)], song: &[bool]) {
     let level = |pages: &[Page], n: usize| pages[body[n].0].rules.level(&pages[body[n].0].lines[body[n].1].rect);
     let mut n = 0;
@@ -123,13 +130,16 @@ fn stanzas(pages: &mut [Page], body: &[(usize, usize, bool, bool)], song: &[bool
             continue;
         }
         let end = (n..body.len()).find(|&m| !song[m]).unwrap_or(body.len());
+        // a long opening line may reach the margin too, but the line after it is set further in
+        let indent = |pages: &[Page], m: usize| pages[body[m].0].lines[body[m].1].indent;
+        let refrains = body[n..end].iter().filter(|b| !b.3).count() * 5 <= (end - n) * 3;
         let gap = |pages: &[Page], m: usize| (body[m].0 == body[m - 1].0).then(|| level(pages, m) - level(pages, m - 1));
         let gaps: Vec<f32> = (n + 1..end).filter_map(|m| gap(pages, m)).filter(|&g| g > 1.0).collect();
         if !gaps.is_empty() {
             let usual = percentile(gaps, |k| k / 4);
             for m in n + 1..end {
                 let ended = !body[m - 1].3; // its last line reached the right margin
-                if gap(pages, m).map_or(ended, |g| g > 1.25 * usual) {
+                if gap(pages, m).map_or(ended, |g| g > 1.25 * usual) || (refrains && ended && !body[m].2 && indent(pages, m) <= indent(pages, m - 1)) {
                     let l = &mut pages[body[m].0].lines[body[m].1];
                     (l.para, l.cont) = (Some(true), false);
                 }
@@ -215,6 +225,10 @@ pub fn annotate(pages: &mut [Page]) {
                 l.role = "noise".into(); // the ornament that closes a song, or a speck
                 continue;
             }
+            // a bare number is a title only in a book whose pages are laid out this way, not in an index
+            if centred && rules.header.is_some() && BARE_TITLE.is_match(&s) {
+                l.role = "heading".into();
+            }
             if heads.iter().any(|h| like(&k, h) > 0.8) || (TITLE.is_match(&s) && centred && !ENDS_IN_NUMBER.is_match(&s)) {
                 l.role = "heading".into();
             }
@@ -229,7 +243,7 @@ pub fn annotate(pages: &mut [Page]) {
     for n in 0..body.len() {
         let (pi, li, far, short) = body[n];
         let s = &texts[n];
-        if song[n] {
+        if pages[pi].lines[li].role != "heading" && song[n] {
             let cont = far && n > 0 && song[n - 1];
             let l = &mut pages[pi].lines[li];
             (l.role, l.cont) = ("verse".into(), cont);
@@ -245,7 +259,7 @@ pub fn annotate(pages: &mut [Page]) {
             mode = "prose";
             continue;
         }
-        let opener = OPENER.captures(s).map(|c| c[1].to_string());
+        let opener = OPENER.captures(s).map(|c| c[1].starts_with("அந்"));
         if pages[pi].lines[li].role == "heading" {
             mode = "prose";
             if TITLE.is_match(s) {
@@ -264,8 +278,8 @@ pub fn annotate(pages: &mut [Page]) {
         }
         let indent = pages[pi].lines[li].indent;
         let role = if let Some(opener) = opener {
-            mode = if opener == "அந்" { "anvaya" } else { "prose" };
-            if opener == "அந்" { "anvaya" } else { "gloss" }
+            mode = if opener { "anvaya" } else { "prose" };
+            if opener { "anvaya" } else { "gloss" }
         } else if far && !short && DASH.is_match(s) {
             mode = "prose";
             "source"
@@ -295,6 +309,31 @@ pub fn annotate(pages: &mut [Page]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_opens_a_commentary_and_what_is_a_printers_mark() {
+        assert!(["(அந்) கூவி", "(அந்.) கூவி", "(பொ - உ) இறகு", "(சு உ) முருகன்"].iter().all(|s| OPENER.is_match(s)));
+        assert!(!["(அந்தமும் இலாத) முடிவு", "(விரக அன்புடன்) காம", "(குதிகொண்டவே) உள்ளம்"].iter().any(|s| OPENER.is_match(s)));
+        assert!(["திருப்.(தொ.4) 26", "திருப்.தொ.4) 17"].iter().all(|s| SHEET.is_match(s)));
+        assert!(!SHEET.is_match("திருத்தொண்டர் புராணம் 26"));
+    }
+
+    /// Lines evenly spaced: only the refrains show where stanzas end. The title is a bare number.
+    #[test]
+    fn stanzas_without_wider_gaps() {
+        let at = |x0: f32, x1: f32, y: f32, text: &str| Line { rect: [x0, y, x1, y + 80.0], ..line(y, text) };
+        let mut lines = vec![at(1240.0, 1380.0, 300.0, "783")];
+        for n in 0..4 {
+            lines.push(at(400.0, 1600.0, 400.0 + n as f32 * 180.0, "இரத மாத தேனூற"));
+            lines.push(at(580.0, 2220.0, 490.0 + n as f32 * 180.0, if n == 3 { "லாத பெருமாளே. (1)" } else { "லாத முலைமீதே-" }));
+        }
+        let mut pages = vec![Page { number: 1, width: 2400.0, height: 3800.0, markdown: String::new(),
+            rules: Rules { header: Some(200.0), ..Rules::default() }, lines }];
+        annotate(&mut pages);
+        let made = crate::export::blocks(&pages[0].lines);
+        assert!(matches!(&made[0], crate::export::Block::Heading { text } if text == "783"), "{made:?}");
+        assert!(made.len() == 5 && made[1..].iter().all(|b| matches!(b, crate::export::Block::Lines { lines, .. } if lines.len() == 2)), "{made:?}");
+    }
 
     /// A page as in the Thiruppugazh with commentary: temple, title, verse with refrains, footnotes, printer's mark.
     #[test]

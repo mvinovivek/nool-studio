@@ -308,7 +308,8 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str, 
     let mut heights: Vec<f32> = seen.iter().map(|s| rules.height(&s.rect)).collect();
     heights.sort_by(f32::total_cmp);
     let usual = heights.get(heights.len() / 2).copied().unwrap_or(0.0);
-    let speck = |s: &Seen| s.rect[3] - s.rect[1] < 0.2 * usual && s.rect[2] - s.rect[0] < 0.4 * usual && !s.t.chars().any(is_tamil);
+    let speck = |s: &Seen| s.rect[3] - s.rect[1] < 0.25 * usual && s.rect[2] - s.rect[0] < 0.4 * usual
+        && !s.t.chars().any(is_tamil) && !s.t.starts_with(['*', '+', 'x', 'X']);
     let seen: Vec<Seen> = seen.iter().filter(|s| !speck(s)).cloned().collect();
     let printed = merge_lines(&seen, rules);
     let tokens = sarvam_words(markdown);
