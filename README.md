@@ -10,7 +10,7 @@ A Windows desktop app (Rust + Tauri) to proofread and typeset scanned Tamil book
 - Menus in English or Tamil.
 
 ## Download
-[Nool Studio 0.1.0, test version](https://github.com/mvinovivek/nool-studio/releases/tag/v0.1.0) for 64-bit Windows.
+[Nool Studio 0.2.0, test version](https://github.com/mvinovivek/nool-studio/releases/tag/v0.2.0) for 64-bit Windows.
 The installer is not signed, so Windows may warn before running it. How to use it: `docs/user-guide.md`.
 
 It is an early version: it has not yet been tried on a PC without development tools (`docs/development.md`).

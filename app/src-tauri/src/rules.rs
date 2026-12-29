@@ -143,8 +143,32 @@ pub fn mark_notes(lines: &mut [Line], readings: [&[Seen]; 2], rules: &Rules) {
         let first = &mut line.words[0];
         if NUMBER.is_match(&first.t) || mark_of(&first.t).is_some_and(|m| m == mark && first.t != mark && first.t.chars().count() == mark.chars().count()) {
             *first = Word { t: mark, ..Word::default() };
+        } else if first.t.starts_with(&mark) && first.t != mark {
+            first.t.drain(..mark.len()); // set apart from the first word, as printed
+            line.words.insert(0, Word { t: mark, ..Word::default() });
         } else if mark_of(&first.t).is_none() {
             line.words.insert(0, Word { t: mark, ..Word::default() });
+        }
+    }
+}
+
+/// A small raised `+` or `++` is easily read as `†` or `**`. The footnotes on the same page print it larger:
+/// if a word has a mark that no footnote has, and one footnote mark of that length has no word, it is that one.
+pub fn mark_words(lines: &mut [Line], rules: &Rules) {
+    static RAISED: LazyLock<Regex> = LazyLock::new(|| Regex::new("^([*+†‡]{1,3})[\u{b80}-\u{bff}]").expect("pattern"));
+    let raised = |t: &str| RAISED.captures(t).map(|c| c[1].to_string());
+    let length = |m: &str| m.chars().map(|c| if c == '‡' { 2 } else { 1 }).sum::<usize>();
+    let notes: Vec<String> = lines.iter().filter(|l| rules.in_notes(&l.rect)).filter_map(|l| mark_of(&l.words.first()?.t)).collect();
+    let used: Vec<String> = lines.iter().filter(|l| !rules.in_notes(&l.rect)).flat_map(|l| &l.words).filter_map(|w| raised(&w.t)).collect();
+    for line in lines.iter_mut().filter(|l| !rules.in_notes(&l.rect)) {
+        for word in &mut line.words {
+            // a single * or + is read well in the text, and less well in the notes
+            let Some(mark) = raised(&word.t).filter(|m| !notes.contains(m) && m != "*" && m != "+") else { continue };
+            let mut fits: Vec<&String> = notes.iter().filter(|n| n.chars().all(|c| "*+".contains(c)) && length(n) == length(&mark) && !used.contains(n)).collect();
+            fits.dedup();
+            if let [only] = fits[..] {
+                word.t = word.t.replacen(&mark, only, 1);
+            }
         }
     }
 }
@@ -196,5 +220,24 @@ mod tests {
         mark_notes(&mut lines, [&[seen(200.0, 2010.0, "*"), seen(200.0, 3110.0, "*")], &[seen(200.0, 3310.0, "++ பல")]], &rules);
         let first: Vec<&str> = lines.iter().map(|l| l.words[0].t.as_str()).collect();
         assert_eq!(first, ["பாடல்", "*", "சொற்கள்", "++"]);
+    }
+
+    #[test]
+    fn marks_in_the_text_follow_the_footnotes() {
+        let rules = Rules { notes: Some(3000.0), ..Rules::default() };
+        let line = |y: f32, t: &str| Line {
+            rect: [200.0, y, 900.0, y + 80.0],
+            words: t.split(' ').map(|t| Word { t: t.into(), ..Word::default() }).collect(),
+            ..Line::default()
+        };
+        let read = |notes: &[&str]| {
+            let mut lines = vec![line(500.0, "*குருதியில் முழுகிப்"), line(600.0, "†நிணமது பருகிப்"), line(700.0, "புய **முத் தார")];
+            lines.extend(notes.iter().enumerate().map(|(n, t)| line(3100.0 + 90.0 * n as f32, t)));
+            mark_words(&mut lines, &rules);
+            [lines[0].words[0].t.clone(), lines[1].words[0].t.clone(), lines[2].words[1].t.clone()]
+        };
+        assert_eq!(read(&["* பேய்கள்", "+ மாமிசத்தை", "++ முருகனும்"]), ["*குருதியில்", "+நிணமது", "++முத்"]);
+        assert_eq!(read(&["* பேய்கள்", "** முருகனும்", "++ வேறு"]), ["*குருதியில்", "†நிணமது", "**முத்"]);
+        assert_eq!(read(&[]), ["*குருதியில்", "†நிணமது", "**முத்"]);
     }
 }

@@ -148,7 +148,7 @@ The two new books are not in this repository: no licence is stated for them.
 3. ~~Review screen.~~ First version done 2026-12-22. Open: reasons in Tamil, adding a line at the top of a page.
 4. ~~Structure, Typst and Word export.~~ Done 2026-12-22. Line roles agree with `layout.py` on 754 of 759 lines;
    header detection differs on purpose for short parts.
-5. ~~Installer.~~ Published 2026-12-22 as the test release v0.1.0 (about 74 MB). Still to do: install on a clean PC;
+5. ~~Installer.~~ Published 2026-12-22 as the test release v0.1.0 (about 74 MB); v0.2.0 on 2026-12-29. Still to do: install on a clean PC;
    two or three devotees try it while we watch.
 6. ~~Own text.~~ Done 2026-12-22. With the scan, each page is found inside the person's text using PaddleOCR.
    Tested with cached OCR text standing in for Google Docs output, on 4 pages.

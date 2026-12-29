@@ -55,8 +55,12 @@ static BROKEN: LazyLock<Regex> = LazyLock::new(|| {
 static FOOTNOTE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| {
     fancy_regex::Regex::new(r#"(?m)^\[\^(\d+)\]:(?!\s*['"‘“]?[\d¹²³⁴⁵⁶⁷⁸⁹])\s*"#).expect("pattern")
 });
+/// Bold text. A `**` that nothing closes is a footnote mark printed in the book.
+static BOLD: LazyLock<fancy_regex::Regex> = LazyLock::new(|| {
+    fancy_regex::Regex::new(r#"\*\*([^\s*](?:(?:[^*\n]|\n(?!\s*\n))*[^\s*(\['"‘“-])?)\*\*"#).expect("pattern")
+});
 static MARKUP: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)\[\^\d+\]:?|!\[[^\]]*\]\([^)]*\)|<[^>]+>|\*\*|^\s*#+|^\s*>|\|[-: |]*\||\|").expect("pattern")
+    Regex::new(r"(?m)\[\^\d+\]:?|!\[[^\]]*\]\([^)]*\)|<[^>]+>|^\s*#+|^\s*>|\|[-: |]*\||\|").expect("pattern")
 });
 static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"</?[a-z][^>]*>").expect("pattern"));
 static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new("^\\d{1,3}\\s*\\.\\s*[\u{b80}-\u{bff}]").expect("pattern"));
@@ -97,6 +101,7 @@ fn chars(s: &str) -> Vec<char> {
 /// The words of Sarvam's Markdown.
 pub fn sarvam_words(markdown: &str) -> Vec<String> {
     let text = FOOTNOTE.replace_all(markdown, "$1 ");
+    let text = BOLD.replace_all(&text, " $1 ");
     let text = MARKUP.replace_all(&text, " ");
     tidy(&text).split_whitespace().filter(|t| !core(t).is_empty() || "-=–".contains(*t)).map(String::from).collect()
 }
@@ -518,6 +523,13 @@ fn rhyme(lines: &mut [Line]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bold_is_dropped_and_printed_marks_are_kept() {
+        assert_eq!(sarvam_words("கனகிரி புய **முத் தார மேற்றருள்"), ["கனகிரி", "புய", "**முத்", "தார", "மேற்றருள்"]);
+        assert_eq!(sarvam_words("**முத் தார **மேற் றருள்"), ["**முத்", "தார", "**மேற்", "றருள்"]);
+        assert_eq!(sarvam_words("**முத் தார** மேற்\n**ஒன்று\nஇரண்டு** மூன்று"), ["முத்", "தார", "மேற்", "ஒன்று", "இரண்டு", "மூன்று"]);
+    }
 
     #[test]
     fn matches_difflib() {

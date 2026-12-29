@@ -83,7 +83,7 @@ A project with text and no scan skips 1 to 3 and checks the dictionary and sandh
 ### What the printed lines settle (`rules.rs`, `layout.rs`)
 - Above the line under the header: header or page number. Below the short line at the left margin: footnotes.
 - `*`, `+`, `++`, `x`, `O` before a footnote are taken from the readers on this computer when the text lost them.
-  Marks inside the verse are not restored.
+  Marks inside the verse are kept, and `†` or `**` is corrected from the footnotes on the page. Lost ones are not restored.
 - Footnotes wait until the poem ends, so they never cut it. A note's lines are joined where they fill the width.
 - From a numbered title to a line ending in "(1)" is verse. A stanza begins at a wider gap, or after a line
   that has a refrain at the right margin.

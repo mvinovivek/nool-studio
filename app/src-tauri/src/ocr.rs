@@ -242,6 +242,7 @@ fn read_page(
         None => source::own_reading(&seen),
     };
     rules::mark_notes(&mut lines, [&seen, &third], &rules);
+    rules::mark_words(&mut lines, &rules);
     let text = text.unwrap_or_default();
     Ok(Some(layout::Page { number: page, width: width as f32, height: height as f32, markdown: text, lines, rules }))
 }
