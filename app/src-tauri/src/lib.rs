@@ -7,6 +7,7 @@ mod ocr;
 mod paddle;
 mod project;
 mod review;
+mod rules;
 mod sarvam;
 mod source;
 mod tesseract;

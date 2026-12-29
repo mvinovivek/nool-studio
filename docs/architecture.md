@@ -17,6 +17,7 @@ The web view holds no files and never names a folder for page work: Rust keeps t
 | `lexicon.rs` | Is this a Tamil word: word list, ThamizhiMorph models, sandhi, compounds |
 | `checks.rs` | Compare the two readings and flag doubtful words |
 | `difflib.rs` | Python's `SequenceMatcher`, so results match the Python original |
+| `rules.rs` | The lines printed under the header and above the footnotes, the page's tilt, and footnote marks |
 | `layout.rs` | Say what each line is: verse, commentary, heading, header and so on |
 | `review.rs` | The text being proofread, edits, undo, accepted words, grouped doubts |
 | `export.rs` | Word, PDF (through Typst) and plain text; where each paragraph or stanza begins |
@@ -74,9 +75,21 @@ over 1.35 times the usual one among the chosen lines. Pasted text has no real bo
    PaddleOCR gives the boxes; a word either one reads as Sarvam did is not doubted, one both read otherwise is.
    It flags disagreements, words the lexicon does not know, sandhi mismatches, broken letter order,
    other scripts, and verse lines that do not rhyme.
+   A refrain set apart at the right margin is matched by itself; one the text has lost is kept and flagged.
 5. At the end of the run `layout.rs` sets line roles across all the new pages, and `review.rs` stores them.
 
 A project with text and no scan skips 1 to 3 and checks the dictionary and sandhi only.
+
+### What the printed lines settle (`rules.rs`, `layout.rs`)
+- Above the line under the header: header or page number. Below the short line at the left margin: footnotes.
+- `*`, `+`, `++`, `x`, `O` before a footnote are taken from the readers on this computer when the text lost them.
+  Marks inside the verse are not restored.
+- Footnotes wait until the poem ends, so they never cut it. A note's lines are joined where they fill the width.
+- From a numbered title to a line ending in "(1)" is verse; wider gaps begin a stanza.
+- A page without these lines is handled as before.
+
+Tried on Thiruppugazh with commentary, vol. 4, pages 401-450, with Google Docs text (2026-12-29): a mark was
+found for the first note on all 40 pages with footnotes (sometimes the wrong one, `*` for `+`), and all 23 titled verses were recognised. Before, none were.
 
 ## Rules that protect work and money
 - A file is written beside the old one, flushed, then renamed over it.

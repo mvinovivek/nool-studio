@@ -2,17 +2,25 @@
 //! Ported from murugavel-ocr/ocr/layout.py; the rules were fitted to one book, so the person can change any of them.
 use crate::checks::{core, tidy, Line, Word};
 use crate::difflib;
+use crate::rules::Rules;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-static TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^\\W{0,2}\\d{1,3}\\s*\\.\\s*[\u{b80}-\u{bff}]").expect("pattern"));
-static OPENER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\(\s*(அந்|பொ|சு|கு|வி)").expect("pattern"));
+static TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^\\W{0,2}\\d{1,3}(?:\\s*\\.|-\\d{1,2}\\.?)\\s*[\u{b80}-\u{bff}]").expect("pattern"));
+static OPENER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^\\(\\s*(அந்|(?:பொ|சு|கு|வி)(?:\\s+உ|\\s*[^\\s\u{b80}-\u{bff}]))").expect("pattern"));
 static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new("[\u{b80}-\u{bff}]{3,}").expect("pattern"));
 static BARE_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\W*\d{1,4}\W*$").expect("pattern"));
 static ENDS_IN_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d\W*$").expect("pattern"));
 static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[-–—]").expect("pattern"));
 static QUOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^\s*["'‘“]"#).expect("pattern"));
+/// A verse number closing a song: "பெருமாளே. (12)".
+static CLOSES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\u{b80}-\u{bff}]\W*\(\s*\d{1,3}\s*\)\W*$").expect("pattern"));
+/// One to four words and nothing else.
+static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\u{b80}-\u{bff}]+( [\u{b80}-\u{bff}]+){0,3}$").expect("pattern"));
+/// The printer's mark at the foot of every sixteenth page: short title, volume, sheet number.
+static SHEET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\S+\s*\(\s*தொ[^)]*\)\s*\d{1,3}\W*$").expect("pattern"));
+static MARKED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*([*+†‡※x]{1,3}|\d{1,2}|O)(\s|$|[^\d.\-])").expect("pattern"));
 static HEADS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#+\s*(.+)$").expect("pattern"));
 static NOTES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\[\^\d+\]:\s*(.+)$").expect("pattern"));
 
@@ -25,6 +33,7 @@ pub struct Page {
     pub height: f32,
     pub markdown: String,
     pub lines: Vec<Line>,
+    pub rules: Rules,
 }
 
 fn text_of(l: &Line) -> String {
@@ -60,8 +69,18 @@ fn furniture(pages: &mut [Page]) {
     };
     for p in pages.iter_mut() {
         let (width, height) = (p.width, p.height);
+        let rules = p.rules;
+        if let Some(edge) = rules.header {
+            for l in p.lines.iter_mut().filter(|l| rules.level(&l.rect) < edge) {
+                l.role = if WORD.is_match(&text_of(l)) { "header" } else { "page_number" }.into();
+            }
+        }
+        for l in p.lines.iter_mut().filter(|l| l.rect[1] > 0.6 * height && SHEET.is_match(&text_of(l))) {
+            l.role = "noise".into();
+        }
+        let printed = rules.header.is_some();
         // the topmost line, short and with a page number at one end, is a header however badly it was read
-        if let Some(first) = p.lines.first_mut().filter(|l| at_top(l, height) && (2..=6).contains(&l.words.len())) {
+        if let Some(first) = p.lines.first_mut().filter(|l| !printed && l.role.is_empty()).filter(|l| at_top(l, height) && (2..=6).contains(&l.words.len())) {
             let number = |w: Option<&Word>| w.is_some_and(|w| (1..=4).contains(&w.t.len()) && w.t.bytes().all(|b| b.is_ascii_digit()));
             if number(first.words.first()) || number(first.words.last()) {
                 first.role = "header".into();
@@ -69,7 +88,7 @@ fn furniture(pages: &mut [Page]) {
         }
         for l in p.lines.iter_mut().filter(|l| at_top(l, height) && l.role.is_empty()) {
             let s = text_of(l);
-            if is_header(&s) {
+            if !printed && is_header(&s) {
                 l.role = "header".into();
             } else if BARE_NUMBER.is_match(&s) && l.rect[2] - l.rect[0] > 0.02 * width {
                 l.role = "page_number".into();
@@ -77,6 +96,65 @@ fn furniture(pages: &mut [Page]) {
                 l.role = "noise".into();
             }
         }
+    }
+}
+
+/// Lines of songs that are printed as a numbered title, the verse, and its number in brackets at the end.
+fn songs(pages: &[Page], body: &[(usize, usize, bool, bool)], texts: &[String]) -> Vec<bool> {
+    let title = |n: usize| pages[body[n].0].lines[body[n].1].role == "heading" && TITLE.is_match(&texts[n]);
+    let mut song = vec![false; body.len()];
+    for n in (0..body.len()).filter(|&n| title(n)) {
+        // the longest song fits in this many lines; commentary has its own rule below
+        let within = (n + 1..body.len().min(n + 90)).take_while(|&m| !title(m) && !OPENER.is_match(&texts[m]));
+        if let Some(end) = within.into_iter().find(|&m| CLOSES.is_match(&texts[m])) {
+            song[n + 1..=end].fill(true);
+        }
+    }
+    song
+}
+
+/// Begin a new stanza of a song at each wider gap, and at the top of a page if the stanza before it was complete.
+fn stanzas(pages: &mut [Page], body: &[(usize, usize, bool, bool)], song: &[bool]) {
+    let level = |pages: &[Page], n: usize| pages[body[n].0].rules.level(&pages[body[n].0].lines[body[n].1].rect);
+    let mut n = 0;
+    while n < body.len() {
+        if !song[n] {
+            n += 1;
+            continue;
+        }
+        let end = (n..body.len()).find(|&m| !song[m]).unwrap_or(body.len());
+        let gap = |pages: &[Page], m: usize| (body[m].0 == body[m - 1].0).then(|| level(pages, m) - level(pages, m - 1));
+        let gaps: Vec<f32> = (n + 1..end).filter_map(|m| gap(pages, m)).filter(|&g| g > 1.0).collect();
+        if !gaps.is_empty() {
+            let usual = percentile(gaps, |k| k / 4);
+            for m in n + 1..end {
+                let ended = !body[m - 1].3; // its last line reached the right margin
+                if gap(pages, m).map_or(ended, |g| g > 1.25 * usual) {
+                    let l = &mut pages[body[m].0].lines[body[m].1];
+                    (l.para, l.cont) = (Some(true), false);
+                }
+            }
+        }
+        n = end;
+    }
+}
+
+/// Which lines below the footnote line begin a note, and which carry one on.
+fn join_notes(p: &mut Page) {
+    let rules = p.rules;
+    let at: Vec<usize> = (0..p.lines.len()).filter(|&i| p.lines[i].role == "footnote").collect();
+    if at.is_empty() || rules.notes.is_none() {
+        return;
+    }
+    let edges = |l: &Line| (l.rect[0] - rules.drift(&l.rect), l.rect[2] - rules.drift(&l.rect), rules.height(&l.rect));
+    let left = at.iter().map(|&i| edges(&p.lines[i]).0).fold(f32::MAX, f32::min);
+    let right = at.iter().map(|&i| edges(&p.lines[i]).1).fold(f32::MIN, f32::max);
+    let mut full = false; // the line above ran to the right margin, so it goes on
+    for (n, &i) in at.iter().enumerate() {
+        let (x0, x1, height) = edges(&p.lines[i]);
+        // only a page with marks in the margin has lines set in from it
+        p.lines[i].para = Some(!full || (n > 0 && x0 - left < 0.6 * height && MARKED.is_match(&text_of(&p.lines[i]))));
+        full = x1 > right - 1.5 * height;
     }
 }
 
@@ -105,9 +183,13 @@ pub fn annotate(pages: &mut [Page]) {
         }
         let heads: Vec<String> = HEADS.captures_iter(&p.markdown).map(|c| core(&tidy(&c[1]))).filter(|h| !h.is_empty()).collect();
         let notes: Vec<String> = NOTES.captures_iter(&p.markdown).map(|c| core(&tidy(&c[1]))).filter(|n| n.chars().count() >= 6).collect();
-        let left = percentile(free.iter().map(|&i| p.lines[i].rect[0]).collect(), |n| n / 5);
-        let right = percentile(free.iter().map(|&i| p.lines[i].rect[2]).collect(), |n| n * 4 / 5);
-        let mut heights: Vec<f32> = free.iter().map(|&i| p.lines[i].rect[3] - p.lines[i].rect[1]).collect();
+        let rules = p.rules;
+        // margins and line height are those of the main text, unless the page is all footnotes
+        let main: Vec<usize> = free.iter().copied().filter(|&i| !rules.in_notes(&p.lines[i].rect)).collect();
+        let main = if main.is_empty() { &free } else { &main };
+        let left = percentile(main.iter().map(|&i| p.lines[i].rect[0] - rules.drift(&p.lines[i].rect)).collect(), |n| n / 5);
+        let right = percentile(main.iter().map(|&i| p.lines[i].rect[2] - rules.drift(&p.lines[i].rect)).collect(), |n| n * 4 / 5);
+        let mut heights: Vec<f32> = main.iter().map(|&i| rules.height(&p.lines[i].rect)).collect();
         heights.sort_by(f32::total_cmp);
         let n = heights.len();
         let em = ((heights[n / 2] + heights[(n - 1) / 2]) / 2.0).max(1.0);
@@ -117,16 +199,20 @@ pub fn annotate(pages: &mut [Page]) {
             let l = &mut p.lines[i];
             let s = text_of(l);
             let k = core(&s);
-            let (x0, x1) = (l.rect[0], l.rect[2]);
+            let (x0, x1) = (l.rect[0] - rules.drift(&l.rect), l.rect[2] - rules.drift(&l.rect));
             l.indent = ((x0 - left) / em).round_ties_even().clamp(0.0, 40.0) as u8;
             let far = x0 - left > 0.4 * width;
             let short = x1 < right - 1.5 * em;
             let centred = ((x0 + x1) / 2.0 - (left + right) / 2.0).abs() < 0.08 * width && x1 - x0 < 0.75 * width;
-            if l.rect[1] > 0.6 * p.height && notes.iter().any(|n| like(&head(&k, 25), &head(n, 25)) > 0.8) {
+            if rules.in_notes(&l.rect) || l.rect[1] > 0.6 * p.height && notes.iter().any(|n| like(&head(&k, 25), &head(n, 25)) > 0.8) {
                 in_notes = true;
             }
             if in_notes {
                 l.role = "footnote".into();
+                continue;
+            }
+            if !WORD.is_match(&s) && ((centred && ["", "0", "O", "o"].contains(&k.as_str())) || rules.height(&l.rect) < 0.25 * em) {
+                l.role = "noise".into(); // the ornament that closes a song, or a speck
                 continue;
             }
             if heads.iter().any(|h| like(&k, h) > 0.8) || (TITLE.is_match(&s) && centred && !ENDS_IN_NUMBER.is_match(&s)) {
@@ -134,13 +220,31 @@ pub fn annotate(pages: &mut [Page]) {
             }
             body.push((pi, i, far, short));
         }
+        join_notes(p);
     }
 
     let texts: Vec<String> = body.iter().map(|&(p, i, ..)| text_of(&pages[p].lines[i])).collect();
+    let song = songs(pages, &body, &texts);
     let (mut mode, mut verse_left) = ("prose", 0u32);
     for n in 0..body.len() {
         let (pi, li, far, short) = body[n];
         let s = &texts[n];
+        if song[n] {
+            let cont = far && n > 0 && song[n - 1];
+            let l = &mut pages[pi].lines[li];
+            (l.role, l.cont) = ("verse".into(), cont);
+            mode = "prose";
+            continue;
+        }
+        // the name of a temple: a short line on its own above "(where it is)", or below the end of a song
+        let below = body.get(n + 1).is_some_and(|b| b.0 == pi) && texts[n + 1].starts_with('(');
+        if (below || (n > 0 && CLOSES.is_match(&texts[n - 1]) && song[n - 1]))
+            && pages[pi].lines[li].indent >= 3 && short && NAME.is_match(s)
+        {
+            pages[pi].lines[li].role = "heading".into();
+            mode = "prose";
+            continue;
+        }
         let opener = OPENER.captures(s).map(|c| c[1].to_string());
         if pages[pi].lines[li].role == "heading" {
             mode = "prose";
@@ -185,11 +289,49 @@ pub fn annotate(pages: &mut [Page]) {
         l.role = role.into();
         l.cont = cont;
     }
+    stanzas(pages, &body, &song);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A page as in the Thiruppugazh with commentary: temple, title, verse with refrains, footnotes, printer's mark.
+    #[test]
+    fn a_song_with_footnotes() {
+        let at = |x0: f32, x1: f32, y: f32, text: &str| Line { rect: [x0, y, x1, y + 80.0], ..line(y, text) };
+        let mut pages = vec![Page { number: 1, width: 2400.0, height: 3800.0, markdown: String::new(),
+            rules: Rules { slope: 0.0, header: Some(200.0), notes: Some(3000.0) },
+            lines: vec![
+                at(800.0, 2150.0, 90.0, "திருப்புகழ் தொகுதி-4 401"),
+                at(870.0, 1510.0, 300.0, "சிக்கல்"),
+                at(370.0, 2160.0, 480.0, "(ரெயில்வே ஸ்டேஷன். நாகப்பட்டினத்துக்கு மேற்கு"),
+                at(230.0, 800.0, 570.0, "3 மைல்.)"),
+                at(800.0, 1580.0, 700.0, "830. அருள்பெற"),
+                at(310.0, 1250.0, 830.0, "தன்ன தத்த தனத்த"),
+                at(310.0, 2160.0, 920.0, "தன்ன தத்த தானன தனதான"),
+                at(310.0, 1650.0, 1050.0, "கன்ன லொத்த மொழிச்சொல்"),
+                at(490.0, 1580.0, 1140.0, "கண்வெ ருட்டி விழித்த"),
+                at(1720.0, 2140.0, 1230.0, "இதமாகக்-"),
+                at(400.0, 1600.0, 1360.0, "செம்ம னத்தர் மிகுத்த"),
+                at(490.0, 2160.0, 1450.0, "செல்வ சிக்கல் பெருமாளே. (1)"),
+                at(900.0, 1480.0, 1600.0, "சிக்கல்"),
+                at(370.0, 2160.0, 1750.0, "(விரக அன்புடன்) காமத்தைக்"),
+                at(230.0, 2160.0, 3100.0, "* இந்த்ர தந்த்ரம்"),
+                at(310.0, 700.0, 3170.0, "தந்திரம்"),
+                at(230.0, 1800.0, 3240.0, "+ பல மனதியர்"),
+                at(230.0, 680.0, 3550.0, "திருப்.(தொ.4) 26"),
+            ] }];
+        annotate(&mut pages);
+        let roles: Vec<&str> = pages[0].lines.iter().map(|l| l.role.as_str()).collect();
+        assert_eq!(roles, ["header", "heading", "prose", "prose", "heading", "verse", "verse", "verse", "verse", "verse", "verse", "verse",
+            "heading", "prose", "footnote", "footnote", "footnote", "noise"]);
+        let made = crate::export::blocks(&pages[0].lines);
+        let kinds: Vec<usize> = made.iter().filter_map(|b| match b { crate::export::Block::Lines { lines, .. } => Some(lines.len()), _ => None }).collect();
+        assert_eq!(kinds, [2, 2, 2], "three stanzas, the refrain joined to its line: {made:?}");
+        let notes: Vec<&String> = made.iter().filter_map(|b| match b { crate::export::Block::Footnote { text } => Some(text), _ => None }).collect();
+        assert_eq!(notes, ["* இந்த்ர தந்த்ரம் தந்திரம்", "+ பல மனதியர்"]);
+    }
 
     fn line(y: f32, text: &str) -> Line {
         let words = text.split(' ').map(|t| Word { t: t.into(), ..Word::default() }).collect();
@@ -198,7 +340,7 @@ mod tests {
 
     #[test]
     fn headers_in_a_short_part() {
-        let page = |number, top: &str| Page { number, width: 1000.0, height: 1400.0, markdown: String::new(),
+        let page = |number, top: &str| Page { number, width: 1000.0, height: 1400.0, markdown: String::new(), rules: Rules::default(),
             lines: vec![line(50.0, top), line(300.0, "பள்ளி கொண்டிருந்த திருமாலும்")] };
         let mut pages = vec![page(1, "கந்த லண்ம் 95"), page(2, "96 முருகவேள் திருமுறை"), page(3, "கந்தரலங்காரம்"), page(4, "99. பிரார்த்தனை")];
         pages.push(page(5, "கந்தரலங்காரம்"));

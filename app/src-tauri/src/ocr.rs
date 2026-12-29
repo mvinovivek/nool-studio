@@ -6,6 +6,7 @@ use crate::lexicon::Lexicon;
 use crate::paddle::Paddle;
 use crate::project::{self, write_safely};
 use crate::review;
+use crate::rules::{self, Rules};
 use crate::sarvam::{Sarvam, RUPEES_PER_PAGE};
 use crate::source;
 use crate::tesseract::Tesseract;
@@ -179,7 +180,7 @@ fn text_page(engines: &mut Engines, dir: &Path, chunks: &[String], page: u32) ->
     lexicon.approved = review::accepted(dir).into_iter().collect();
     let chunk = chunks.get(page as usize - 1).ok_or("there is no such page")?;
     let lines = source::check_text(lexicon, chunk);
-    Ok(layout::Page { number: page, width: 100.0, height: 100.0, markdown: String::new(), lines })
+    Ok(layout::Page { number: page, width: 100.0, height: 100.0, markdown: String::new(), lines, rules: Rules::default() })
 }
 
 /// One page: both readings, then the checks. None if the person pressed stop while waiting.
@@ -233,17 +234,16 @@ fn read_page(
     step("checking");
     let lexicon = engines.lexicon.as_mut().ok_or("word list not loaded")?;
     lexicon.approved = review::accepted(dir).into_iter().collect();
-    let (width, height) = image::ImageReader::new(std::io::Cursor::new(&png))
-        .with_guessed_format()
-        .map_err(|e| e.to_string())?
-        .into_dimensions()
-        .map_err(|e| e.to_string())?;
-    let lines = match &text {
-        Some(text) => checks::check_page(lexicon, &seen, &third, text),
+    let picture = image::load_from_memory(&png).map_err(|e| e.to_string())?.into_luma8();
+    let (width, height) = picture.dimensions();
+    let rules = rules::find(&picture);
+    let mut lines = match &text {
+        Some(text) => checks::check_page(lexicon, &seen, &third, text, &rules),
         None => source::own_reading(&seen),
     };
+    rules::mark_notes(&mut lines, [&seen, &third], &rules);
     let text = text.unwrap_or_default();
-    Ok(Some(layout::Page { number: page, width: width as f32, height: height as f32, markdown: text, lines }))
+    Ok(Some(layout::Page { number: page, width: width as f32, height: height as f32, markdown: text, lines, rules }))
 }
 
 #[cfg(test)]
@@ -293,6 +293,32 @@ mod tests {
         println!("text only, page 1: {} words, {} flagged", words.len(), words.iter().filter(|w| w.level > 0).count());
         assert!(words.iter().any(|w| w.level > 0));
         crate::remove_test_folder(&root);
+    }
+
+    /// Reads a scan with the person's own text into a kept project folder, to look at the result and compare versions.
+    /// NOOL_SCAN=<pdf> NOOL_SCAN_TEXT=<docx> NOOL_OUT=<folder>, and NOOL_PAGES=<first-last> to read only some.
+    #[test]
+    #[ignore = "needs a scan and its text"]
+    fn read_scan() {
+        let var = |name| PathBuf::from(std::env::var_os(name).expect(name));
+        let out = var("NOOL_OUT");
+        let dir = out.join("scan");
+        let resources = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources");
+        let pdfium = Mutex::new(crate::test_pdfium());
+        if !dir.exists() {
+            let text = source::read_file(&var("NOOL_SCAN_TEXT")).unwrap();
+            project::build(&pdfium.lock().unwrap(), &out, "scan", Some(&var("NOOL_SCAN")), Some(&text), 10).unwrap();
+        }
+        let (p, _) = project::open(&dir).unwrap();
+        let range = std::env::var("NOOL_PAGES").unwrap_or(format!("1-{}", p.pages));
+        let (first, last) = range.split_once('-').unwrap();
+        let mut engines = Engines::new(resources.clone());
+        let started = std::time::Instant::now();
+        let read = run(&pdfium, &mut engines, None, &dir, p.pages, first.parse().unwrap(), last.parse().unwrap(), Reader::Both, &AtomicBool::new(false), |_| {});
+        println!("{read:?} pages in {:?}", started.elapsed());
+        for format in ["txt", "docx", "pdf"] {
+            crate::export::export(&resources, &dir, "scan", p.pages, 0, format, "a5", "out").unwrap();
+        }
     }
 
     /// The whole chain on a real PDF, with Sarvam's text already in place so nothing is bought.

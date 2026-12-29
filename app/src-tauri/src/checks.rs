@@ -2,6 +2,7 @@
 //! Ported from murugavel-ocr/ocr/hybrid.py and common.py (the variant with one second reading).
 use crate::difflib::{self, Tag};
 use crate::lexicon::{graphemes, is_tamil, norm, tamil_runs, Lexicon, OTTRU};
+use crate::rules::Rules;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -103,15 +104,17 @@ pub fn sarvam_words(markdown: &str) -> Vec<String> {
 struct PrintedLine {
     rect: [f32; 4],
     words: Vec<String>,
+    /// The word after a wide gap: a refrain set apart at the right margin may begin here.
+    gap: Option<usize>,
 }
 
 /// Join fragments cut out of one justified line, then order top to bottom.
-fn merge_lines(seen: &[Seen]) -> Vec<PrintedLine> {
+fn merge_lines(seen: &[Seen], rules: &Rules) -> Vec<PrintedLine> {
     let mut order: Vec<&Seen> = seen.iter().collect();
-    order.sort_by(|a, b| (a.rect[1] + a.rect[3]).total_cmp(&(b.rect[1] + b.rect[3])));
+    order.sort_by(|a, b| rules.level(&a.rect).total_cmp(&rules.level(&b.rect)));
     let mut rows: Vec<(f32, Vec<&Seen>)> = Vec::new();
     for l in order {
-        let (mid, h) = ((l.rect[1] + l.rect[3]) / 2.0, l.rect[3] - l.rect[1]);
+        let (mid, h) = (rules.level(&l.rect), rules.height(&l.rect));
         match rows.last_mut() {
             Some(row) if (mid - row.0).abs() < 0.45 * h => row.1.push(l),
             _ => rows.push((mid, vec![l])),
@@ -120,13 +123,20 @@ fn merge_lines(seen: &[Seen]) -> Vec<PrintedLine> {
     rows.into_iter()
         .filter_map(|(_, mut parts)| {
             parts.sort_by(|a, b| a.rect[0].total_cmp(&b.rect[0]));
-            let words: Vec<String> = parts.iter()
-                .flat_map(|p| TAG.replace_all(&p.t, "").split_whitespace().map(tidy).collect::<Vec<_>>())
-                .collect();
+            let (mut words, mut gap): (Vec<String>, _) = (Vec::new(), None);
+            for (n, p) in parts.iter().enumerate() {
+                let more: Vec<String> = TAG.replace_all(&p.t, "").split_whitespace().map(tidy).collect();
+                // a refrain, one word and perhaps a verse number, may stand close to a long line
+                let wide = if n + 1 == parts.len() && more.len() <= 2 { 0.5 } else { 1.5 } * rules.height(&p.rect);
+                if n > 0 && !words.is_empty() && !more.is_empty() && p.rect[0] - parts[n - 1].rect[2] > wide {
+                    gap = Some(words.len());
+                }
+                words.extend(more);
+            }
             let rect = parts.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |a, p| {
                 [a[0].min(p.rect[0]), a[1].min(p.rect[1]), a[2].max(p.rect[2]), a[3].max(p.rect[3])]
             });
-            (!words.is_empty()).then_some(PrintedLine { rect, words })
+            (!words.is_empty()).then_some(PrintedLine { rect, words, gap })
         })
         .collect()
 }
@@ -209,12 +219,41 @@ enum Piece {
     Paddle(String),
 }
 
+/// A refrain is short, so a loose likeness means nothing.
+const SURE: f64 = 0.75;
+
 /// Sarvam's words for a line. A line that spans two columns is matched in halves.
-fn place(line: &[String], cores: &[Vec<char>], free: &mut [bool]) -> Option<Vec<Piece>> {
+fn place(line: &[String], gap: Option<usize>, cores: &[Vec<char>], free: &mut [bool]) -> Option<Vec<Piece>> {
     if line.iter().all(|w| core(w).is_empty()) {
         return None;
     }
     let (score, i, n) = best_window(line, cores, free);
+    let raw = |w: &[String]| w.iter().map(|t| Piece::Paddle(t.clone())).collect::<Vec<_>>();
+    if let Some(k) = gap.filter(|_| score < 0.99) {
+        // the text may hold a refrain far from its line: take the two apart if each is found better alone
+        let (left, right) = line.split_at(k);
+        let size = |w: &[String]| w.iter().map(|w| core(w).chars().count()).sum::<usize>() as f64;
+        let ((a, a_at, a_len), (b, b_at, _)) = (best_window(left, cores, free), best_window(right, cores, free));
+        // close together in the text, it is one line in which the reader missed a word
+        let one_line = (a_at + a_len..=a_at + a_len + 1).contains(&b_at);
+        if b < SURE && a >= 0.8 && a > score + 0.01 && right.len() <= 2 && right.iter().any(|w| w.chars().any(is_tamil)) {
+            // the text has lost the refrain: keep what was read here, in doubt
+            return place(left, None, cores, free).map(|a| [a, raw(right)].concat());
+        }
+        if !one_line && a >= 0.6 && b >= SURE && (a * size(left) + b * size(right)) / size(line).max(1.0) > score + 0.01 {
+            let a = place(left, None, cores, free).unwrap_or_else(|| raw(left));
+            let mut b = place(right, None, cores, free).unwrap_or_else(|| raw(right));
+            // a dash before the refrain in the text belongs to the one before it
+            while let Some(Piece::Sarvam(i)) = b.first().cloned().filter(|_| b.len() > 1) {
+                if !cores[i].is_empty() {
+                    break;
+                }
+                free[i] = true;
+                b.remove(0);
+            }
+            return Some([a, b].concat());
+        }
+    }
     if score < 0.85 && line.len() > 1 {
         let size: Vec<usize> = line.iter().map(|w| core(w).chars().count()).collect();
         let total = size.iter().sum::<usize>().max(1) as f64;
@@ -226,10 +265,9 @@ fn place(line: &[String], cores: &[Vec<char>], free: &mut [bool]) -> Option<Vec<
         .max_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .expect("at least one cut");
         if together > (score + 0.08).max(0.75) {
-            let a = place(&line[..k], cores, free);
-            let b = place(&line[k..], cores, free);
+            let a = place(&line[..k], None, cores, free);
+            let b = place(&line[k..], None, cores, free);
             if a.is_some() || b.is_some() {
-                let raw = |w: &[String]| w.iter().map(|t| Piece::Paddle(t.clone())).collect::<Vec<_>>();
                 let mut out = a.unwrap_or_else(|| raw(&line[..k]));
                 out.extend(b.unwrap_or_else(|| raw(&line[k..])));
                 return Some(out);
@@ -265,8 +303,14 @@ fn text_of(line: &Line) -> String {
 /// One page: an on-computer reader's lines and Sarvam's Markdown in, lines of Sarvam words with flags out.
 /// `third` is the other reader's lines when both are used, otherwise empty. A word either of them reads as
 /// Sarvam did is not doubted for disagreeing; a word both read the same way against Sarvam is.
-pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str) -> Vec<Line> {
-    let printed = merge_lines(seen);
+pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str, rules: &Rules) -> Vec<Line> {
+    // specks of dirt that were read as a letter or two
+    let mut heights: Vec<f32> = seen.iter().map(|s| rules.height(&s.rect)).collect();
+    heights.sort_by(f32::total_cmp);
+    let usual = heights.get(heights.len() / 2).copied().unwrap_or(0.0);
+    let speck = |s: &Seen| s.rect[3] - s.rect[1] < 0.2 * usual && s.rect[2] - s.rect[0] < 0.4 * usual && !s.t.chars().any(is_tamil);
+    let seen: Vec<Seen> = seen.iter().filter(|s| !speck(s)).cloned().collect();
+    let printed = merge_lines(&seen, rules);
     let tokens = sarvam_words(markdown);
     let cores: Vec<Vec<char>> = tokens.iter().map(|t| chars(&core(t))).collect();
     let mut free = vec![true; tokens.len()];
@@ -274,7 +318,7 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str) 
     let mut order: Vec<usize> = (0..printed.len()).collect();
     order.sort_by_key(|&k| std::cmp::Reverse(printed[k].words.len())); // long lines are unambiguous
     for k in order {
-        chosen[k] = place(&printed[k].words, &cores, &mut free);
+        chosen[k] = place(&printed[k].words, printed[k].gap, &cores, &mut free);
     }
 
     // a word or two left between placed lines belongs to whichever neighbour it fits
@@ -324,6 +368,27 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str) 
         x = y;
     }
 
+    // a dash fits before one line as well as after another: give it to the refrain it closes
+    let dash = |t: &str| t.starts_with(['-', '–', '—']);
+    let mut last_of = std::collections::HashMap::new();
+    for (k, pieces) in chosen.iter().enumerate() {
+        if let Some(Piece::Sarvam(i)) = pieces.as_ref().and_then(|p| p.last()) {
+            last_of.insert(*i, k);
+        }
+    }
+    for k in 0..chosen.len() {
+        let Some(Piece::Sarvam(i)) = chosen[k].as_ref().filter(|p| p.len() > 1).map(|p| p[0].clone()) else { continue };
+        if !cores[i].is_empty() || !dash(&tokens[i]) || dash(&printed[k].words[0]) {
+            continue;
+        }
+        let Some(&above) = i.checked_sub(1).and_then(|before| last_of.get(&before)) else { continue };
+        let p = &printed[above];
+        if above != k && (p.gap.is_some() || p.words.len() <= 2 || p.words.last().is_some_and(|w| w.ends_with('-'))) {
+            let moved = chosen[k].as_mut().expect("has pieces").remove(0);
+            chosen[above].as_mut().expect("has pieces").push(moved);
+        }
+    }
+
     // (word, what PaddleOCR read there, whether they agree)
     let mut lines: Vec<Line> = Vec::new();
     let mut second: Vec<(String, bool)> = Vec::new();
@@ -344,7 +409,7 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str) 
                 let other: String = printed.words.iter().map(|w| core(w)).collect();
                 second.extend(align(&texts, &other));
                 let mut level: Vec<&Seen> = third.iter()
-                    .filter(|l| (printed.rect[1]..=printed.rect[3]).contains(&((l.rect[1] + l.rect[3]) / 2.0)))
+                    .filter(|l| (rules.level(&l.rect) - rules.level(&printed.rect)).abs() <= rules.height(&printed.rect) / 2.0)
                     .collect();
                 level.sort_by(|a, b| a.rect[0].total_cmp(&b.rect[0]));
                 let beside: String = level.iter().map(|l| core(&tidy(&l.t))).collect();
@@ -353,7 +418,13 @@ pub fn check_page(lex: &Lexicon, seen: &[Seen], third: &[Seen], markdown: &str) 
                 } else {
                     other_two.extend(align(&texts, &beside));
                 }
-                texts.into_iter().map(|t| Word { t, ..Word::default() }).collect()
+                let mut words: Vec<Word> = texts.into_iter().map(|t| Word { t, ..Word::default() }).collect();
+                for (word, piece) in words.iter_mut().zip(pieces) {
+                    if matches!(piece, Piece::Paddle(t) if t.chars().any(is_tamil)) {
+                        flag(word, 3, "only the second reader saw this line", None);
+                    }
+                }
+                words
             }
         };
         lines.push(Line { rect: printed.rect, words, ..Line::default() });
@@ -456,6 +527,32 @@ mod tests {
         assert_eq!(tidy("கெள "), "கௌ ");
     }
 
+    /// Google Docs gives the refrains of a page together, after the lines they belong to.
+    #[test]
+    fn refrains_set_apart_find_their_lines() {
+        let lex = Lexicon::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources")).expect("lexicon");
+        let seen = |x: f32, y: f32, w: f32, t: &str| Seen { rect: [x, y, x + w, y + 90.0], t: t.into(), conf: 1.0 };
+        let page = [
+            seen(570.0, 450.0, 1010.0, "னருட்டி ருப்புக ழோதுக வேல்மயி"), seen(1790.0, 460.0, 450.0, "லருள்வோனே;"),
+            seen(580.0, 750.0, 950.0, "சிறக்க முத்தமி ழாலொரு பாவக"), seen(1870.0, 760.0, 370.0, "மருள்பாலா -"),
+            seen(577.0, 1050.0, 1086.0, "திருத் துருத்தியில் வாழ்முரு கா சுரர்"), seen(1755.0, 1054.0, 488.0, "பெருமாளே. (1)"),
+        ];
+        let text = "னருட்டி ருப்புக ழோதுக வேல்மயி\nசிறக்க முத்தமி ழாலொரு பாவக\nதிருத் துருத்தியில் வாழ்முரு காசுரர்\nலருள்வோனே;\nமருள்பாலா -\nபெருமாளே.(1)";
+        let got: Vec<String> = check_page(&lex, &page, &[], text, &Rules::default()).iter().map(text_of).collect();
+        assert_eq!(got, ["னருட்டி ருப்புக ழோதுக வேல்மயி லருள்வோனே;", "சிறக்க முத்தமி ழாலொரு பாவக மருள்பாலா -", "திருத் துருத்தியில் வாழ்முரு காசுரர் பெருமாளே.(1)"]);
+
+        // a refrain the text lost is kept, and marked for checking
+        let text = "னருட்டி ருப்புக ழோதுக வேல்மயி\nசிறக்க முத்தமி ழாலொரு பாவக\nமருள்பாலா -\nதிருத் துருத்தியில் வாழ்முரு காசுரர்\nபெருமாளே.(1)";
+        let got = check_page(&lex, &page, &[], text, &Rules::default());
+        let last = got[0].words.last().unwrap();
+        assert!(last.t == "லருள்வோனே;" && last.level == 3, "{:?}", got[0]);
+
+        // a word missed in the middle of a line is not a refrain
+        let page = [seen(200.0, 100.0, 900.0, "பொல்லா அரசர், யமன், புலி,"), seen(1400.0, 100.0, 700.0, "யானை இவைகளுக்குப்")];
+        let got = check_page(&lex, &page, &[], "பொல்லா அரசர், யமன், புலி, கரடி, யானை இவைகளுக்குப்", &Rules::default());
+        assert_eq!(got.iter().map(text_of).collect::<Vec<_>>(), ["பொல்லா அரசர், யமன், புலி, கரடி, யானை இவைகளுக்குப்"]);
+    }
+
     /// Writes what these checks say for cached OCR results, to be compared with the Python checks.
     /// NOOL_PARITY=<folder with paddle/*.json and sarvam/*.md>
     #[test]
@@ -479,14 +576,14 @@ mod tests {
             } else {
                 Vec::new()
             };
-            out.insert(name, check_page(&lex, &seen, &third, &md));
+            out.insert(name, check_page(&lex, &seen, &third, &md, &Rules::default()));
         }
         // the roles too, pages in book order
         let mut pages: Vec<crate::layout::Page> = out.iter().map(|(name, lines)| {
             let bytes = std::fs::read(dir.join(format!("{name}.size"))).unwrap();
             let size: [f32; 2] = serde_json::from_slice(&bytes).unwrap();
             let markdown = std::fs::read_to_string(dir.join("sarvam").join(format!("{name}.md"))).unwrap();
-            crate::layout::Page { number: name[1..].parse().unwrap(), width: size[0], height: size[1], markdown, lines: lines.clone() }
+            crate::layout::Page { number: name[1..].parse().unwrap(), width: size[0], height: size[1], markdown, lines: lines.clone(), rules: Rules::default() }
         }).collect();
         crate::layout::annotate(&mut pages);
         for p in pages {

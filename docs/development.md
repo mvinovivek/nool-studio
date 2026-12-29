@@ -25,6 +25,12 @@ The tests were written against pages 101 onwards of `murugavel-ocr` volume 4. Th
 Sarvam is replaced by a fake server and cached text. `parity_dump` is ignored by default; it writes what the Rust
 checks say (`NOOL_PARITY=<folder>`) for comparison with the Python checks.
 
+To see what a real scan becomes, without paying (a Word file stands in for Sarvam's text):
+
+    NOOL_SCAN=<pdf> NOOL_SCAN_TEXT=<docx> NOOL_OUT=<empty folder> cargo test --release read_scan -- --ignored --nocapture
+
+Delete `scan/review` in that folder and run again to compare after a change; the slow reading is kept.
+
 ## Check the screens
 The tests do not cover the window. To drive the release app from a script, start it with
 

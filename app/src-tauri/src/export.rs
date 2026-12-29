@@ -30,28 +30,32 @@ fn text_of(l: &Line) -> String {
     l.words.iter().map(|w| w.t.as_str()).collect::<Vec<_>>().join(" ")
 }
 
+/// Add the next printed line, rejoining a word hyphenated across the two.
+fn join(text: &mut String, next: &str) {
+    if text.ends_with('-') && !text.ends_with(" -") {
+        text.pop();
+    } else if !text.is_empty() {
+        text.push(' ');
+    }
+    text.push_str(next);
+}
+
 #[derive(Default)]
 struct Builder {
     out: Vec<Block>,
     para: Vec<String>,
     verse: Vec<(u8, String)>,
-    notes: Vec<Block>,
+    notes: Vec<String>,
     role: String,
 }
 
 impl Builder {
-    fn flush(&mut self) {
+    /// End the paragraph or stanza. Footnotes waited for it, and between two stanzas of a poem they still wait.
+    fn flush(&mut self, within_poem: bool) {
         if !self.para.is_empty() {
-            let mut lines = self.para.drain(..);
-            let mut text = lines.next().unwrap_or_default();
-            // rejoin words hyphenated across lines
-            for t in lines {
-                if text.ends_with('-') && !text.ends_with(" -") {
-                    text.pop();
-                } else {
-                    text.push(' ');
-                }
-                text.push_str(&t);
+            let mut text = String::new();
+            for t in self.para.drain(..) {
+                join(&mut text, &t);
             }
             let (lead, text) = match OPENER.captures(&text) {
                 Some(c) => (c[1].to_string(), text[c.get(0).map_or(0, |m| m.end())..].to_string()),
@@ -62,8 +66,9 @@ impl Builder {
         if !self.verse.is_empty() {
             self.out.push(Block::Lines { quote: self.role == "quote", lines: std::mem::take(&mut self.verse) });
         }
-        // footnotes waited for the paragraph they interrupted to end
-        self.out.append(&mut self.notes);
+        if !within_poem {
+            self.out.extend(self.notes.drain(..).map(|text| Block::Footnote { text }));
+        }
     }
 
     /// Add a line. Says whether it begins a new paragraph, stanza or other block.
@@ -74,8 +79,18 @@ impl Builder {
             return false;
         }
         if role == "footnote" {
-            self.notes.push(Block::Footnote { text });
-            return false;
+            let last = self.notes.last_mut();
+            // without a decision, every line stands by itself
+            return match last {
+                Some(note) if l.para == Some(false) => {
+                    join(note, &text);
+                    false
+                }
+                _ => {
+                    self.notes.push(text);
+                    true
+                }
+            };
         }
         let verse = matches!(role, "verse" | "quote");
         // is there a paragraph or stanza of this kind still open to add to?
@@ -94,7 +109,7 @@ impl Builder {
         // at the top of a page a paragraph may carry on from the page before
         let begins = starts || (!open && !self.role.is_empty());
         if starts {
-            self.flush();
+            self.flush(role == "verse" && self.role == "verse");
         }
         self.role = role.to_string();
         match role {
@@ -125,7 +140,7 @@ pub fn blocks<'a>(lines: impl IntoIterator<Item = &'a Line>) -> Vec<Block> {
     for l in lines {
         b.line(l);
     }
-    b.flush();
+    b.flush(false);
     b.out
 }
 
